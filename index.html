@@ -1,0 +1,4051 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Idle Cat Gunner - Forest Shooter RPG</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #2f241d;
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .text-outline {
+            text-shadow:
+                -2px -2px 0 #1e1815,
+                 2px -2px 0 #1e1815,
+                -2px  2px 0 #1e1815,
+                 2px  2px 0 #1e1815,
+                 0px  3px 0 #1e1815;
+        }
+        .text-outline-sm {
+            text-shadow:
+                -1.5px -1.5px 0 #1e1815,
+                 1.5px -1.5px 0 #1e1815,
+                -1.5px  1.5px 0 #1e1815,
+                 1.5px  1.5px 0 #1e1815;
+        }
+        .cartoon-box {
+            border: 3.5px solid #1e1815;
+            box-shadow: 0 5px 0 #1e1815;
+        }
+        .cartoon-btn {
+            border: 3px solid #1e1815;
+            box-shadow: 0 4px 0 #1e1815;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .cartoon-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1e1815;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.65); opacity: 0; }
+            75% { transform: scale(1.06); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .card-animate {
+            animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .float-anim {
+            animation: floatSlow 2s ease-in-out infinite;
+        }
+        @keyframes shineSweep {
+            0% { transform: translateX(-140%) skewX(-20deg); }
+            100% { transform: translateX(240%) skewX(-20deg); }
+        }
+        .shine-effect::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 45%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.48), transparent);
+            animation: shineSweep 2.4s infinite;
+            pointer-events: none;
+        }
+        @keyframes dangerPulse {
+            0%, 100% { opacity: 0; }
+            45% { opacity: 1; }
+        }
+        .damage-vignette {
+            box-shadow: inset 0 0 65px 24px rgba(220, 38, 38, 0.8);
+            animation: dangerPulse 0.38s ease-out forwards;
+        }
+        /* Erlaubt vertikales Scrollen nur innerhalb von Upgrade-Containern bei kleinen Displays */
+        .scrollable-y {
+            touch-action: pan-y;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- Haupt-Spielfeld -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Roter Schadens-Bildschirmrand bei Treffer -->
+    <div id="damageOverlay" class="fixed inset-0 z-30 pointer-events-none hidden"></div>
+
+    <!-- Top HUD (EXP Leiste, Level, HP-Leiste, Holz-Zähler, Sound) -->
+    <div id="topHud" class="fixed top-0 left-0 right-0 z-20 pointer-events-none px-3 pt-3 sm:px-6 sm:pt-4 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+            <!-- EXP Bar & Level -->
+            <div class="flex-1 max-w-md flex flex-col gap-1">
+                <div class="flex items-center justify-between px-1">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs sm:text-sm font-black tracking-wider text-white text-outline-sm">EXP</span>
+                        <span id="acornHudBadge" class="text-xs sm:text-sm font-black text-[#fde047] text-outline-sm">🌰 0</span>
+                    </div>
+                    <span id="levelText" class="text-sm sm:text-base font-black text-[#fde047] text-outline-sm">Lv.1</span>
+                </div>
+                <div class="w-full h-5 sm:h-6 bg-[#29221c] rounded-xl p-1 border-2 border-[#1e1815] shadow-md relative overflow-hidden">
+                    <div id="expBarFill" class="h-full bg-gradient-to-r from-[#4ade80] to-[#22c55e] rounded-lg transition-all duration-150" style="width: 0%;"></div>
+                    <div class="absolute inset-0 grid grid-cols-5 pointer-events-none">
+                        <div class="border-r-2 border-[#1e1815]/50"></div>
+                        <div class="border-r-2 border-[#1e1815]/50"></div>
+                        <div class="border-r-2 border-[#1e1815]/50"></div>
+                        <div class="border-r-2 border-[#1e1815]/50"></div>
+                        <div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rechts: Holz-Zähler & Mute-Button -->
+            <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5 bg-[#f3ead8] px-3 py-1.5 rounded-2xl cartoon-box">
+                    <svg class="w-6 h-6 sm:w-7 sm:h-7 flex-shrink-0" viewBox="0 0 40 40">
+                        <g transform="rotate(-22 20 20)">
+                            <rect x="4" y="11" width="30" height="18" rx="6" fill="#9c6234" stroke="#1e1815" stroke-width="3"/>
+                            <path d="M9 16 H23 M11 23 H21" stroke="#6e411e" stroke-width="2.5" stroke-linecap="round"/>
+                            <ellipse cx="31" cy="20" rx="5.5" ry="8.5" fill="#e5b887" stroke="#1e1815" stroke-width="3"/>
+                            <circle cx="31" cy="20" r="2" fill="#9c6234"/>
+                        </g>
+                    </svg>
+                    <span id="woodCountText" class="text-lg sm:text-2xl font-black text-[#1e1815] leading-none">12</span>
+                </div>
+
+                <!-- Sound Toggle Button oben rechts -->
+                <button id="muteBtn" type="button" class="pointer-events-auto w-11 h-11 rounded-2xl bg-[#f59e0b] hover:bg-[#fbbf24] text-white flex items-center justify-center cartoon-btn text-xl flex-shrink-0" title="Sound an/aus">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- HP-Leiste des Spielers -->
+        <div class="w-full max-w-md px-0.5">
+            <div class="w-full h-4 sm:h-5 bg-[#29221c] rounded-full p-0.5 border-2 border-[#1e1815] shadow-md relative overflow-hidden flex items-center">
+                <div id="hpBarFill" class="h-full bg-gradient-to-r from-[#dc2626] via-[#ef4444] to-[#f87171] rounded-full transition-all duration-150" style="width: 100%;"></div>
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span id="hpText" class="text-[11px] sm:text-xs font-black text-white text-outline-sm tracking-wide">❤️ 100 / 100 HP</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Unterzeile: Welt-Anzeige, Verbleibende Bäume & Monster, Trupp-Info -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5 px-0.5 text-xs sm:text-sm font-extrabold text-white/95">
+            <div class="bg-black/60 px-3 py-1 rounded-full border-2 border-[#1e1815] flex items-center gap-2 shadow-sm">
+                <span id="worldIndicatorText" class="text-[#fde047] tracking-wide">WORLD 1</span>
+                <span class="text-white/40">|</span>
+                <span id="treesRemainingText" class="text-[#86efac]">🌲 26</span>
+                <span id="monstersHudDivider" class="text-white/40 hidden">|</span>
+                <span id="monstersRemainingText" class="text-[#fda4af] hidden">👾 0</span>
+            </div>
+            <div class="bg-black/60 px-3 py-1 rounded-full border-2 border-[#1e1815] flex items-center gap-2 shadow-sm">
+                <span>🐱 <span id="squadCountText" class="text-[#fde047]">1</span></span>
+                <span id="collectorHudBadge" class="hidden text-[#fb923c]">🪓1</span>
+                <span class="text-white/40">|</span>
+                <span>🔫 <span id="weaponNameHud" class="text-[#7dd3fc]">Cat Pistol</span></span>
+            </div>
+        </div>
+
+        <!-- Mini-Boss HP-Leiste (erscheint wenn ein Mini-Boss aktiv ist) -->
+        <div id="bossHudBar" class="hidden w-full max-w-md mx-auto mt-1 bg-[#1e1815]/90 p-2 rounded-2xl border-2 border-[#f59e0b] shadow-lg card-animate">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-black px-1 mb-1">
+                <span id="bossNameText" class="text-[#fbbf24] text-outline-sm">👹 WUT-GOLEM (MINI-BOSS)</span>
+                <span id="bossHpText" class="text-white text-outline-sm">1000 / 1000</span>
+            </div>
+            <div class="w-full h-3.5 bg-[#29221c] rounded-full overflow-hidden border border-[#1e1815]">
+                <div id="bossHpFill" class="h-full bg-gradient-to-r from-[#9333ea] via-[#ec4899] to-[#f43f5e] transition-all duration-100" style="width: 100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kampfrausch-Aktiv-Anzeige (wenn am Lagerfeuer aktiviert) -->
+    <div id="frenzyActiveBadge" class="fixed top-36 left-3 z-20 pointer-events-none hidden">
+        <div class="px-3 py-1 rounded-full bg-gradient-to-r from-[#f97316] to-[#dc2626] border-2 border-[#1e1815] text-white font-black text-xs sm:text-sm text-outline-sm shadow-md">
+            🔥 KAMPFRAUSCH: <span id="frenzyTimerText">12.0s</span>
+        </div>
+    </div>
+
+    <!-- Warnbanner für Monster oder Mini-Boss -->
+    <div id="monsterWarningBanner" class="fixed top-32 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden">
+        <div id="monsterWarningText" class="px-5 py-2 rounded-2xl bg-gradient-to-b from-[#ef4444] to-[#991b1b] cartoon-box text-white font-black text-base sm:text-xl text-outline tracking-wider whitespace-nowrap card-animate shadow-[0_0_25px_rgba(239,68,68,0.85)]">
+            ⚠️ MONSTERS INCOMING!
+        </div>
+    </div>
+
+    <!-- Lagerfeuer-Kontext-Button (erscheint wenn Katze im warmen Lichtkreis steht) -->
+    <div id="campfirePrompt" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-25 hidden">
+        <button id="campfireBoostBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-gradient-to-b from-[#fb923c] to-[#ea580c] hover:brightness-110 text-white font-black text-sm sm:text-base cartoon-btn text-outline-sm flex items-center gap-2 whitespace-nowrap card-animate">
+            <span>🔥 Kampfrausch-Boost</span>
+            <span class="bg-[#f3ead8] text-[#1e1815] px-2 py-0.5 rounded-lg border-2 border-[#1e1815] text-xs sm:text-sm" style="text-shadow:none;">🪵 <span id="campfireCostText">10</span></span>
+        </button>
+    </div>
+
+    <!-- Aktive Fähigkeiten (Skills auf Abklingzeit) unten rechts -->
+    <div id="skillsBar" class="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-20 flex items-center gap-2.5 sm:gap-3">
+        <!-- Skill 1: Sägeblatt-Sturm -->
+        <button id="skillBtn0" type="button" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-[#38bdf8] to-[#0284c7] text-white cartoon-btn flex flex-col items-center justify-center overflow-hidden" title="Sägeblatt-Sturm [1]">
+            <span class="text-2xl sm:text-3xl leading-none">🪚</span>
+            <span class="text-[10px] font-black text-outline-sm mt-0.5">SÄGEN</span>
+            <span class="hidden sm:block absolute top-1 left-1.5 text-[10px] font-black text-white/80">1</span>
+            <div id="skillCdOverlay0" class="hidden absolute inset-0 bg-black/75 flex items-center justify-center text-white font-black text-sm sm:text-base text-outline-sm">14s</div>
+        </button>
+
+        <!-- Skill 2: Schockwelle -->
+        <button id="skillBtn1" type="button" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-[#f97316] to-[#c2410c] text-white cartoon-btn flex flex-col items-center justify-center overflow-hidden" title="Schockwelle [2]">
+            <span class="text-2xl sm:text-3xl leading-none">💥</span>
+            <span class="text-[10px] font-black text-outline-sm mt-0.5">WELLE</span>
+            <span class="hidden sm:block absolute top-1 left-1.5 text-[10px] font-black text-white/80">2</span>
+            <div id="skillCdOverlay1" class="hidden absolute inset-0 bg-black/75 flex items-center justify-center text-white font-black text-sm sm:text-base text-outline-sm">11s</div>
+        </button>
+
+        <!-- Skill 3: Holz-Magnet-Puls -->
+        <button id="skillBtn2" type="button" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-[#a855f7] to-[#6b21a8] text-white cartoon-btn flex flex-col items-center justify-center overflow-hidden" title="Holz-Magnet-Puls [3]">
+            <span class="text-2xl sm:text-3xl leading-none">🧲</span>
+            <span class="text-[10px] font-black text-outline-sm mt-0.5">MAGNET</span>
+            <span class="hidden sm:block absolute top-1 left-1.5 text-[10px] font-black text-white/80">3</span>
+            <div id="skillCdOverlay2" class="hidden absolute inset-0 bg-black/75 flex items-center justify-center text-white font-black text-sm sm:text-base text-outline-sm">16s</div>
+        </button>
+    </div>
+
+    <!-- Steuerungs-Hinweis unten links -->
+    <div id="tutorialHint" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-10 pointer-events-none bg-black/65 text-white px-4 py-2 rounded-full border-2 border-[#1e1815] text-xs sm:text-sm font-bold whitespace-nowrap float-anim">
+        🕹️ Ziehen zum Bewegen • Auto-Feuer & Skills unten rechts
+    </div>
+
+    <!-- WORLD CLEARED Übergangs-Overlay -->
+    <div id="worldClearOverlay" class="fixed inset-0 z-30 pointer-events-none hidden flex-col items-center justify-center p-4">
+        <div id="worldClearBackdrop" class="absolute inset-0 bg-[#1e1815]/0 transition-colors duration-700"></div>
+        <div class="relative z-10 flex flex-col items-center text-center card-animate bg-gradient-to-b from-[#22c55e] to-[#15803d] px-7 py-5 rounded-3xl cartoon-box shadow-2xl">
+            <span class="text-xs sm:text-sm font-black uppercase tracking-widest text-[#fef08a] text-outline-sm">WALD GERODET!</span>
+            <h2 id="worldClearTitle" class="text-3xl sm:text-5xl font-black text-white text-outline tracking-wide mt-1">
+                WORLD 1 CLEARED!
+            </h2>
+            <div id="worldClearNextSub" class="mt-2 text-sm sm:text-base font-extrabold text-white bg-black/35 px-4 py-1 rounded-full">
+                Weiter zu WORLD 2
+            </div>
+            <div class="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-black">
+                <span id="worldClearHealSub" class="text-[#fef08a] text-outline-sm">❤️ +30 HP geheilt!</span>
+                <span class="text-white/50">•</span>
+                <span id="worldClearAcornSub" class="text-[#fde047] text-outline-sm">🌰 +2 Goldene Eicheln!</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- STARTBILDSCHIRM & PERMANENT-UPGRADES (Goldene Eicheln) -->
+    <div id="startScreenModal" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-[3px] p-4">
+        <div class="w-full max-w-md max-h-[92dvh] scrollable-y rounded-3xl bg-gradient-to-b from-[#4a3b30] to-[#261e18] p-5 sm:p-6 cartoon-box flex flex-col items-center text-center card-animate">
+            <div class="flex items-center justify-between w-full mb-1">
+                <span class="text-xs font-black uppercase tracking-wider text-[#fde047] bg-black/40 px-3 py-1 rounded-full border border-[#1e1815]">
+                    FOREST SHOOTER RPG
+                </span>
+                <div class="flex items-center gap-1.5 bg-[#f3ead8] px-3 py-1 rounded-full border-2 border-[#1e1815]">
+                    <span class="text-base">🌰</span>
+                    <span id="startAcornCount" class="text-sm sm:text-base font-black text-[#1e1815]">0</span>
+                </div>
+            </div>
+
+            <div class="text-5xl my-1">🐱🔫</div>
+            <h1 class="text-3xl sm:text-4xl font-black text-white text-outline tracking-wide">
+                IDLE CAT GUNNER
+            </h1>
+            <p class="text-xs sm:text-sm font-bold text-white/80 mt-1">
+                Rode endlose Wälder, besiege Monster & Mini-Bosse, schalte Waffen-Evolutionen frei!
+            </p>
+
+            <!-- Permanent-Upgrades Panel -->
+            <div class="w-full mt-4 bg-black/45 rounded-2xl p-3.5 border-2 border-[#1e1815] text-left">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs sm:text-sm font-black text-[#fde047] text-outline-sm">🌰 PERMANENT-UPGRADES</span>
+                    <span class="text-[11px] font-bold text-white/70">Bleibt dauerhaft erhalten</span>
+                </div>
+                <div id="startMetaUpgradesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <!-- Wird dynamisch gerendert -->
+                </div>
+            </div>
+
+            <button id="startGameBtn" type="button" class="mt-5 w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#22c55e] to-[#15803d] hover:brightness-110 text-white font-black text-xl tracking-wide cartoon-btn text-outline-sm">
+                ▶️ ABENTEUER STARTEN
+            </button>
+        </div>
+    </div>
+
+    <!-- GAME OVER Modal + Permanent-Upgrades -->
+    <div id="gameOverModal" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-black/80 backdrop-blur-[3px] p-4">
+        <div class="w-full max-w-md max-h-[92dvh] scrollable-y rounded-3xl bg-gradient-to-b from-[#3d3128] to-[#261e18] p-5 sm:p-6 cartoon-box flex flex-col items-center text-center card-animate">
+            <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-black text-white/70">RUN BEENDET</span>
+                <div class="flex items-center gap-1.5 bg-[#f3ead8] px-3 py-1 rounded-full border-2 border-[#1e1815]">
+                    <span class="text-base">🌰</span>
+                    <span id="goAcornTotalCount" class="text-sm sm:text-base font-black text-[#1e1815]">0</span>
+                </div>
+            </div>
+
+            <div class="text-4xl mt-1">😿</div>
+            <h2 class="text-3xl sm:text-4xl font-black text-[#ef4444] text-outline tracking-wide">
+                GAME OVER
+            </h2>
+
+            <!-- Statistik-Box -->
+            <div class="w-full mt-3 bg-black/45 rounded-2xl p-3.5 border-2 border-[#1e1815] grid grid-cols-2 gap-2 text-xs sm:text-sm font-extrabold text-white">
+                <div class="flex justify-between items-center bg-black/30 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-white/75">🌍 Welt:</span>
+                    <span id="goWorldText" class="text-[#fde047]">WORLD 1</span>
+                </div>
+                <div class="flex justify-between items-center bg-black/30 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-white/75">⭐ Level:</span>
+                    <span id="goLevelText" class="text-[#a3e635]">Lv. 1</span>
+                </div>
+                <div class="flex justify-between items-center bg-black/30 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-white/75">👾 Monster:</span>
+                    <span id="goMonstersText" class="text-[#fda4af]">0</span>
+                </div>
+                <div class="flex justify-between items-center bg-black/30 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-white/75">🌰 Eicheln:</span>
+                    <span id="goAcornsEarnedText" class="text-[#fde047]">+0</span>
+                </div>
+            </div>
+
+            <!-- Permanent-Upgrades auch direkt im Game-Over-Screen nutzbar -->
+            <div class="w-full mt-3 bg-black/45 rounded-2xl p-3 border-2 border-[#1e1815] text-left">
+                <div class="text-xs font-black text-[#fde047] text-outline-sm mb-2">🌰 PERMANENT-UPGRADES VERBESSERN</div>
+                <div id="goMetaUpgradesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <!-- Wird dynamisch gerendert -->
+                </div>
+            </div>
+
+            <button id="tryAgainBtn" type="button" class="mt-4 w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#22c55e] to-[#15803d] hover:brightness-110 text-white font-black text-xl tracking-wide cartoon-btn text-outline-sm">
+                🔄 NEUER RUN
+            </button>
+        </div>
+    </div>
+
+    <!-- Waffen-Freischaltungs-Banner -->
+    <div id="unlockShowcase" class="fixed inset-0 z-40 pointer-events-none hidden flex-col items-center justify-center bg-black/60">
+        <div class="relative flex flex-col items-center justify-center p-6 card-animate">
+            <div class="w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-gradient-to-tr from-amber-500/35 via-yellow-300/45 to-transparent blur-xl absolute"></div>
+            <div id="unlockIconContainer" class="w-40 h-32 sm:w-48 sm:h-36 flex items-center justify-center relative z-10 drop-shadow-[0_8px_0_rgba(30,24,21,0.9)]"></div>
+            <div id="unlockTitleText" class="mt-2 text-3xl sm:text-4xl font-black text-white text-outline text-center tracking-wide relative z-10">
+                Plasma-Salve
+            </div>
+            <div id="unlockSubtitleText" class="mt-1 text-sm sm:text-base font-extrabold text-[#fde047] text-outline-sm relative z-10">
+                WAFFEN-EVOLUTION FREIGESCHALTET!
+            </div>
+        </div>
+    </div>
+
+    <!-- PICK A REWARD Modal -->
+    <div id="rewardModal" class="fixed inset-0 z-40 hidden flex-col items-center justify-center bg-black/75 backdrop-blur-[2px] px-3 py-6">
+        <h2 class="text-3xl sm:text-5xl font-black text-white text-outline tracking-wider mb-5 sm:mb-7 text-center">
+            PICK A REWARD
+        </h2>
+
+        <!-- Karten-Container -->
+        <div id="rewardCardsContainer" class="flex flex-wrap sm:flex-nowrap items-stretch justify-center gap-3 sm:gap-5 w-full max-w-2xl">
+            <!-- Karten werden dynamisch via JS erzeugt -->
+        </div>
+
+        <!-- Neu würfeln & Weiter Button (verhindert jeglichen Soft-Lock) -->
+        <div class="mt-6 flex items-center gap-3">
+            <button id="rerollRewardBtn" type="button" class="px-5 py-2.5 rounded-2xl bg-[#f59e0b] hover:bg-[#fbbf24] text-white font-black text-sm sm:text-base cartoon-btn text-outline-sm">
+                🎲 Neu würfeln (Gratis)
+            </button>
+            <button id="skipRewardBtn" type="button" class="px-5 py-2.5 rounded-2xl bg-[#6b7280] hover:bg-[#9ca3af] text-white font-black text-sm sm:text-base cartoon-btn text-outline-sm">
+                Weiter ➜
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. WEB AUDIO SOUND-EFFEKTE (Offline Synthesizer)
+        // ==========================================
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            playShoot(pitch = 420) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(pitch + Math.random() * 60, now);
+                    osc.frequency.exponentialRampToValueAtTime(95, now + 0.065);
+                    gain.gain.setValueAtTime(0.075, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.065);
+                } catch (e) {}
+            }
+
+            playWoodHit() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(160 + Math.random() * 40, now);
+                    osc.frequency.exponentialRampToValueAtTime(60, now + 0.05);
+                    gain.gain.setValueAtTime(0.055, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                } catch (e) {}
+            }
+
+            playTreeFall() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(140, now);
+                    osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } catch (e) {}
+            }
+
+            playExplosion() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(32, now + 0.34);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.34);
+                } catch (e) {}
+            }
+
+            playLogPickup() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(860, now + 0.075);
+                    gain.gain.setValueAtTime(0.085, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.075);
+                } catch (e) {}
+            }
+
+            playSkill() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(920, now + 0.18);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } catch (e) {}
+            }
+
+            playLevelUp() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [440, 554.37, 659.25, 880];
+                    notes.forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.07);
+                        gain.gain.setValueAtTime(0.11, now + i * 0.07);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.25);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.07);
+                        osc.stop(now + i * 0.07 + 0.25);
+                    });
+                } catch (e) {}
+            }
+
+            playUnlock() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                        gain.gain.setValueAtTime(0.09, now + i * 0.06);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.35);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.06);
+                        osc.stop(now + i * 0.06 + 0.35);
+                    });
+                } catch (e) {}
+            }
+
+            playWorldClear() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [392.00, 493.88, 587.33, 783.99, 987.77];
+                    notes.forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+                        gain.gain.setValueAtTime(0.12, now + i * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.45);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.08);
+                        osc.stop(now + i * 0.08 + 0.45);
+                    });
+                } catch (e) {}
+            }
+
+            playPlayerHurt() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(190, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } catch (e) {}
+            }
+
+            playMonsterDie() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(95, now + 0.14);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } catch (e) {}
+            }
+
+            playHeal() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [523.25, 659.25, 880];
+                    notes.forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                        gain.gain.setValueAtTime(0.1, now + i * 0.06);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.22);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.06);
+                        osc.stop(now + i * 0.06 + 0.22);
+                    });
+                } catch (e) {}
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        // ==========================================
+        // 2. META-PROGRESSION (Goldene Eicheln in localStorage)
+        // ==========================================
+        const META_STORAGE_KEY = 'idle_cat_gunner_meta_v1';
+
+        const META_CONFIG = [
+            { id: 'hp', name: 'Start-HP +30', icon: '❤️', baseCost: 3, stepCost: 3, maxLvl: 10 },
+            { id: 'dmg', name: 'Schaden +15%', icon: '⚔️', baseCost: 4, stepCost: 4, maxLvl: 10 },
+            { id: 'magnet', name: 'Magnet +25px', icon: '🧲', baseCost: 3, stepCost: 3, maxLvl: 8 },
+            { id: 'wood', name: 'Holz-Bonus +20%', icon: '🪵', baseCost: 4, stepCost: 4, maxLvl: 8 }
+        ];
+
+        const metaState = {
+            acorns: 0,
+            upgrades: { hp: 0, dmg: 0, magnet: 0, wood: 0 }
+        };
+
+        function loadMetaProgress() {
+            try {
+                const raw = localStorage.getItem(META_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (typeof parsed.acorns === 'number') metaState.acorns = Math.max(0, Math.floor(parsed.acorns));
+                    if (parsed.upgrades) {
+                        for (const cfg of META_CONFIG) {
+                            if (typeof parsed.upgrades[cfg.id] === 'number') {
+                                metaState.upgrades[cfg.id] = Math.min(cfg.maxLvl, Math.max(0, parsed.upgrades[cfg.id]));
+                            }
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function saveMetaProgress() {
+            try {
+                localStorage.setItem(META_STORAGE_KEY, JSON.stringify(metaState));
+            } catch (e) {}
+        }
+
+        function getMetaUpgradeCost(cfg) {
+            const lvl = metaState.upgrades[cfg.id] || 0;
+            return cfg.baseCost + lvl * cfg.stepCost;
+        }
+
+        function buyMetaUpgrade(id) {
+            const cfg = META_CONFIG.find(c => c.id === id);
+            if (!cfg) return;
+            const lvl = metaState.upgrades[id] || 0;
+            if (lvl >= cfg.maxLvl) return;
+            const cost = getMetaUpgradeCost(cfg);
+            if (metaState.acorns < cost) return;
+
+            metaState.acorns -= cost;
+            metaState.upgrades[id] = lvl + 1;
+            saveMetaProgress();
+            sfx.playUnlock();
+            renderMetaUpgrades();
+            updateHud();
+        }
+
+        function renderMetaUpgrades() {
+            document.getElementById('startAcornCount').textContent = metaState.acorns;
+            document.getElementById('goAcornTotalCount').textContent = metaState.acorns;
+
+            const containers = [
+                document.getElementById('startMetaUpgradesList'),
+                document.getElementById('goMetaUpgradesList')
+            ];
+
+            for (const container of containers) {
+                if (!container) continue;
+                container.innerHTML = '';
+
+                for (const cfg of META_CONFIG) {
+                    const lvl = metaState.upgrades[cfg.id] || 0;
+                    const isMax = lvl >= cfg.maxLvl;
+                    const cost = getMetaUpgradeCost(cfg);
+                    const canAfford = !isMax && metaState.acorns >= cost;
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.disabled = !canAfford;
+                    btn.className = `flex items-center justify-between gap-2 p-2.5 rounded-xl border-2 border-[#1e1815] transition-transform ${canAfford ? 'bg-[#5c493b] hover:bg-[#6e5747] cursor-pointer active:scale-95' : 'bg-[#362b23] opacity-75 cursor-not-allowed'}`;
+
+                    btn.innerHTML = `
+                        <div class="flex flex-col text-left">
+                            <span class="text-xs font-black text-white">${cfg.icon} ${cfg.name}</span>
+                            <span class="text-[11px] font-bold text-[#fde047]">Stufe ${lvl}/${cfg.maxLvl}</span>
+                        </div>
+                        <div class="px-2.5 py-1 rounded-lg bg-[#f3ead8] border-2 border-[#1e1815] text-xs font-black ${isMax ? 'text-[#15803d]' : canAfford ? 'text-[#1e1815]' : 'text-[#dc2626]'} whitespace-nowrap">
+                            ${isMax ? 'MAX' : `🌰 ${cost}`}
+                        </div>
+                    `;
+
+                    if (canAfford) {
+                        btn.addEventListener('click', () => buyMetaUpgrade(cfg.id));
+                    }
+
+                    container.appendChild(btn);
+                }
+            }
+        }
+
+        // ==========================================
+        // 3. WAFFEN-DATENBANK (inkl. Evolutionen), BIOME & SVGs
+        // ==========================================
+        const WEAPONS = {
+            pistol: {
+                id: 'pistol',
+                name: 'Cat Pistol',
+                damage: 24,
+                fireRate: 3.4,
+                bulletSpeed: 640,
+                range: 340,
+                spread: 0.05,
+                pellets: 1,
+                color: '#fffbeb',
+                bulletRadius: 6,
+                pitch: 460,
+                pierce: false,
+                aoeRadius: 0,
+                chainCount: 0
+            },
+            laser: {
+                id: 'laser',
+                name: 'Laser Pistol',
+                damage: 60,
+                fireRate: 4.5,
+                bulletSpeed: 820,
+                range: 390,
+                spread: 0.03,
+                pellets: 1,
+                color: '#38bdf8',
+                bulletRadius: 7,
+                pitch: 660,
+                pierce: true,
+                aoeRadius: 0,
+                chainCount: 0
+            },
+            assault: {
+                id: 'assault',
+                name: 'Assault Rifle',
+                damage: 88,
+                fireRate: 7.4,
+                bulletSpeed: 760,
+                range: 420,
+                spread: 0.09,
+                pellets: 1,
+                color: '#fef08a',
+                bulletRadius: 7.5,
+                pitch: 380,
+                pierce: false,
+                aoeRadius: 0,
+                chainCount: 0
+            },
+            triple: {
+                id: 'triple',
+                name: 'Triple Blaster',
+                damage: 82,
+                fireRate: 5.6,
+                bulletSpeed: 740,
+                range: 410,
+                spread: 0.24,
+                pellets: 3,
+                color: '#a78bfa',
+                bulletRadius: 7,
+                pitch: 520,
+                pierce: false,
+                aoeRadius: 0,
+                chainCount: 0
+            },
+            gatling: {
+                id: 'gatling',
+                name: 'Gatling Gun',
+                damage: 120,
+                fireRate: 13.5,
+                bulletSpeed: 840,
+                range: 450,
+                spread: 0.14,
+                pellets: 1,
+                color: '#ffffff',
+                bulletRadius: 8.5,
+                pitch: 310,
+                pierce: false,
+                aoeRadius: 48,
+                chainCount: 0
+            },
+            cannon: {
+                id: 'cannon',
+                name: 'Mega Cannon',
+                damage: 340,
+                fireRate: 4.4,
+                bulletSpeed: 720,
+                range: 480,
+                spread: 0.06,
+                pellets: 2,
+                color: '#fb923c',
+                bulletRadius: 12,
+                pitch: 220,
+                pierce: true,
+                aoeRadius: 90,
+                chainCount: 0
+            },
+            // EVOLUTION 1: Triple Blaster + Gatling Gun -> Plasma-Salve
+            plasma: {
+                id: 'plasma',
+                name: 'Plasma-Salve ⚡',
+                isEvolution: true,
+                damage: 215,
+                fireRate: 11.5,
+                bulletSpeed: 880,
+                range: 500,
+                spread: 0.2,
+                pellets: 4,
+                color: '#e879f9',
+                bulletRadius: 9.5,
+                pitch: 590,
+                pierce: true,
+                aoeRadius: 75,
+                chainCount: 0
+            },
+            // EVOLUTION 2: Mega Cannon + Laser/Plasma -> Kettenblitz-Kanone
+            chainlightning: {
+                id: 'chainlightning',
+                name: 'Kettenblitz ⚡',
+                isEvolution: true,
+                damage: 460,
+                fireRate: 7.5,
+                bulletSpeed: 940,
+                range: 530,
+                spread: 0.08,
+                pellets: 2,
+                color: '#22d3ee',
+                bulletRadius: 11,
+                pitch: 740,
+                pierce: true,
+                aoeRadius: 105,
+                chainCount: 3
+            }
+        };
+
+        const WORLD_BIOMES = [
+            {
+                name: 'Emerald Forest',
+                cliffOuter: '#5d473a',
+                cliffInner: '#785c4a',
+                ground: '#c7d38d',
+                grass: '#8aa853',
+                treeLayers: ['#4f7b44', '#639354', '#79ad66'],
+                trunk: '#754e34'
+            },
+            {
+                name: 'Autumn Golden Woods',
+                cliffOuter: '#543c32',
+                cliffInner: '#6e4f41',
+                ground: '#d9c589',
+                grass: '#b58e3e',
+                treeLayers: ['#b45309', '#d97706', '#f59e0b'],
+                trunk: '#633c24'
+            },
+            {
+                name: 'Frost Pine Forest',
+                cliffOuter: '#3e4c59',
+                cliffInner: '#52606d',
+                ground: '#cbd5e1',
+                grass: '#94a3b8',
+                treeLayers: ['#0f766e', '#14b8a6', '#99f6e4'],
+                trunk: '#5c4033'
+            },
+            {
+                name: 'Twilight Mystic Forest',
+                cliffOuter: '#3b3355',
+                cliffInner: '#4f4670',
+                ground: '#a5b4a3',
+                grass: '#6d8a73',
+                treeLayers: ['#4338ca', '#6366f1', '#818cf8'],
+                trunk: '#4a3525'
+            },
+            {
+                name: 'Sakura Blossom Grove',
+                cliffOuter: '#5c4348',
+                cliffInner: '#78585f',
+                ground: '#d6cfa8',
+                grass: '#9bb36b',
+                treeLayers: ['#db2777', '#f472b6', '#fbcfe8'],
+                trunk: '#6b4432'
+            },
+            {
+                name: 'Volcanic Ember Woods',
+                cliffOuter: '#382926',
+                cliffInner: '#4f3a36',
+                ground: '#b8a98a',
+                grass: '#877858',
+                treeLayers: ['#991b1b', '#dc2626', '#f97316'],
+                trunk: '#422a1d'
+            }
+        ];
+
+        function getRewardSVG(type) {
+            switch (type) {
+                case 'laser':
+                    return `<svg viewBox="0 0 110 90" class="w-full h-full">
+                        <rect x="20" y="34" width="54" height="22" rx="8" fill="#64748b" stroke="#1e1815" stroke-width="5"/>
+                        <rect x="70" y="37" width="18" height="16" rx="4" fill="#38bdf8" stroke="#1e1815" stroke-width="5"/>
+                        <rect x="26" y="52" width="16" height="24" rx="5" transform="rotate(14 26 52)" fill="#475569" stroke="#1e1815" stroke-width="5"/>
+                        <circle cx="48" cy="45" r="7" fill="#38bdf8" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="34" y="24" width="22" height="10" rx="4" fill="#f97316" stroke="#1e1815" stroke-width="4"/>
+                    </svg>`;
+                case 'assault':
+                    return `<svg viewBox="0 0 120 90" class="w-full h-full">
+                        <path d="M12 42 L32 38 L32 56 L12 60 Z" fill="#94a3b8" stroke="#1e1815" stroke-width="5" stroke-linejoin="round"/>
+                        <rect x="30" y="36" width="44" height="18" rx="4" fill="#cbd5e1" stroke="#1e1815" stroke-width="5"/>
+                        <rect x="72" y="38" width="24" height="14" rx="3" fill="#f59e0b" stroke="#1e1815" stroke-width="5"/>
+                        <rect x="96" y="42" width="14" height="6" rx="2" fill="#64748b" stroke="#1e1815" stroke-width="4"/>
+                        <path d="M52 54 L62 54 L66 74 L55 75 Z" fill="#f59e0b" stroke="#1e1815" stroke-width="5" stroke-linejoin="round"/>
+                        <rect x="36" y="54" width="12" height="20" rx="4" transform="rotate(12 36 54)" fill="#64748b" stroke="#1e1815" stroke-width="5"/>
+                    </svg>`;
+                case 'triple':
+                    return `<svg viewBox="0 0 120 90" class="w-full h-full">
+                        <rect x="22" y="32" width="54" height="26" rx="8" fill="#8b5cf6" stroke="#1e1815" stroke-width="5"/>
+                        <rect x="74" y="29" width="22" height="8" rx="3" fill="#c4b5fd" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="76" y="41" width="24" height="8" rx="3" fill="#c4b5fd" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="74" y="53" width="22" height="8" rx="3" fill="#c4b5fd" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="30" y="56" width="15" height="22" rx="4" transform="rotate(12 30 56)" fill="#4c1d95" stroke="#1e1815" stroke-width="5"/>
+                    </svg>`;
+                case 'gatling':
+                    return `<svg viewBox="0 0 126 90" class="w-full h-full">
+                        <rect x="16" y="34" width="36" height="28" rx="8" fill="#3b82f6" stroke="#1e1815" stroke-width="5"/>
+                        <path d="M24 34 V22 H46 V34" fill="none" stroke="#1e1815" stroke-width="5" stroke-linecap="round"/>
+                        <rect x="52" y="32" width="56" height="7" rx="3" fill="#cbd5e1" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="52" y="44" width="60" height="8" rx="3" fill="#e2e8f0" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="52" y="56" width="56" height="7" rx="3" fill="#94a3b8" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="86" y="29" width="10" height="37" rx="3" fill="#64748b" stroke="#1e1815" stroke-width="4"/>
+                    </svg>`;
+                case 'cannon':
+                    return `<svg viewBox="0 0 126 90" class="w-full h-full">
+                        <rect x="18" y="30" width="84" height="30" rx="10" fill="#ea580c" stroke="#1e1815" stroke-width="5"/>
+                        <rect x="96" y="26" width="14" height="38" rx="5" fill="#fdba74" stroke="#1e1815" stroke-width="5"/>
+                        <circle cx="48" cy="45" r="9" fill="#fef08a" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="28" y="58" width="16" height="20" rx="4" fill="#7c2d12" stroke="#1e1815" stroke-width="5"/>
+                    </svg>`;
+                case 'plasma':
+                    return `<svg viewBox="0 0 126 90" class="w-full h-full">
+                        <rect x="16" y="28" width="64" height="34" rx="12" fill="#c026d3" stroke="#1e1815" stroke-width="5"/>
+                        <circle cx="48" cy="45" r="11" fill="#f0abfc" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="78" y="26" width="28" height="10" rx="4" fill="#e879f9" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="82" y="40" width="30" height="10" rx="4" fill="#fde047" stroke="#1e1815" stroke-width="4"/>
+                        <rect x="78" y="54" width="28" height="10" rx="4" fill="#e879f9" stroke="#1e1815" stroke-width="4"/>
+                    </svg>`;
+                case 'chainlightning':
+                    return `<svg viewBox="0 0 126 90" class="w-full h-full">
+                        <rect x="18" y="30" width="82" height="30" rx="10" fill="#0891b2" stroke="#1e1815" stroke-width="5"/>
+                        <path d="M58 14 L40 44 H58 L50 76 L80 42 H60 Z" fill="#fef08a" stroke="#1e1815" stroke-width="4" stroke-linejoin="round"/>
+                        <circle cx="102" cy="45" r="10" fill="#22d3ee" stroke="#1e1815" stroke-width="4"/>
+                    </svg>`;
+                case 'cat':
+                    return `<svg viewBox="0 0 110 90" class="w-full h-full">
+                        <path d="M26 38 L22 14 L42 26 Q55 23 68 26 L88 14 L84 38 C92 48 90 68 55 70 C20 68 18 48 26 38 Z" fill="#fde68a" stroke="#1e1815" stroke-width="5" stroke-linejoin="round"/>
+                        <path d="M27 32 L26 21 L36 27 Z" fill="#f59e0b"/>
+                        <path d="M83 32 L84 21 L74 27 Z" fill="#f59e0b"/>
+                        <circle cx="41" cy="46" r="4" fill="#1e1815"/>
+                        <circle cx="69" cy="46" r="4" fill="#1e1815"/>
+                        <path d="M49 53 Q55 58 55 52 Q55 58 61 53" fill="none" stroke="#1e1815" stroke-width="3.5" stroke-linecap="round"/>
+                    </svg>`;
+                case 'collector':
+                    return `<svg viewBox="0 0 110 90" class="w-full h-full">
+                        <path d="M26 40 L22 16 L42 28 Q55 25 68 28 L88 16 L84 40 C92 50 90 70 55 72 C20 70 18 50 26 40 Z" fill="#fb923c" stroke="#1e1815" stroke-width="5" stroke-linejoin="round"/>
+                        <rect x="23" y="32" width="64" height="9" rx="4" fill="#ef4444" stroke="#1e1815" stroke-width="4"/>
+                        <circle cx="41" cy="49" r="4" fill="#1e1815"/>
+                        <circle cx="69" cy="49" r="4" fill="#1e1815"/>
+                        <rect x="34" y="68" width="42" height="12" rx="4" fill="#9c6234" stroke="#1e1815" stroke-width="4"/>
+                    </svg>`;
+                case 'power':
+                    return `<svg viewBox="0 0 110 90" class="w-full h-full">
+                        <path d="M58 12 L28 50 H52 L46 78 L82 40 H58 Z" fill="#facc15" stroke="#1e1815" stroke-width="5" stroke-linejoin="round"/>
+                    </svg>`;
+                case 'speed':
+                    return `<svg viewBox="0 0 110 90" class="w-full h-full">
+                        <path d="M22 62 Q40 22 86 24 Q72 48 82 68 Q48 64 22 62 Z" fill="#38bdf8" stroke="#1e1815" stroke-width="5" stroke-linejoin="round"/>
+                        <path d="M14 42 H38 M10 54 H30" stroke="#fde047" stroke-width="5" stroke-linecap="round"/>
+                    </svg>`;
+                case 'heal':
+                    return `<svg viewBox="0 0 110 90" class="w-full h-full">
+                        <path d="M55 78 C20 56 14 34 26 22 C36 12 49 18 55 28 C61 18 74 12 84 22 C96 34 90 56 55 78 Z" fill="#ef4444" stroke="#1e1815" stroke-width="5" stroke-linejoin="round"/>
+                        <path d="M55 34 V56 M44 45 H66" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+                    </svg>`;
+                case 'maxhp':
+                default:
+                    return `<svg viewBox="0 0 110 90" class="w-full h-full">
+                        <path d="M55 12 L86 24 V48 C86 68 55 82 55 82 C55 82 24 68 24 48 V24 L55 12 Z" fill="#22c55e" stroke="#1e1815" stroke-width="5" stroke-linejoin="round"/>
+                        <path d="M55 32 V58 M42 45 H68" stroke="#fef08a" stroke-width="6" stroke-linecap="round"/>
+                    </svg>`;
+            }
+        }
+
+        // ==========================================
+        // 4. SPIELZUSTAND & ENDLOSES WELTEN-SETUP
+        // ==========================================
+        const state = {
+            width: window.innerWidth || 800,
+            height: window.innerHeight || 600,
+            started: false,
+            paused: false,
+            gameOver: false,
+            world: 1,
+            totalTreesInWorld: 26,
+            totalMonstersInWorld: 0,
+            treesFelledTotal: 0,
+            monstersKilledTotal: 0,
+            acornsEarnedThisRun: 0,
+            monstersUnlocked: false,
+            worldTransitioning: false,
+            wood: 12,
+            exp: 0,
+            maxExp: 110,
+            level: 1,
+            hp: 100,
+            maxHp: 100,
+            invulnTimer: 0,
+            passiveRegenTimer: 0,
+            campfireHealAccum: 0,
+            weaponKey: 'pistol',
+            ownedWeapons: new Set(['pistol']),
+            damageMult: 1.0,
+            fireRateMult: 1.0,
+            woodGainMult: 1.0,
+            moveSpeed: 225,
+            magnetRange: 130,
+            frenzyTimer: 0,
+            screenShake: 0,
+            hasMoved: false,
+            lastTime: performance.now(),
+
+            // Spieler-Katze
+            player: {
+                x: -140,
+                y: 140,
+                vx: 0,
+                vy: 0,
+                knockX: 0,
+                knockY: 0,
+                angle: -0.4,
+                fireTimer: 0,
+                recoil: 0,
+                walkCycle: 0,
+                facing: 1
+            },
+
+            // Begleiter-Katzen ("Cat +1") & Sägewerk-Sammler-Katze
+            companions: [],
+            collectorCat: null,
+
+            // Lagerfeuer-Außenposten in jeder Welt
+            campfire: {
+                x: -60,
+                y: 40,
+                radius: 95,
+                boostCost: 10,
+                flamePhase: 0
+            },
+
+            // Aktive Skills (0: Sägeblatt-Sturm, 1: Schockwelle, 2: Holz-Magnet-Puls)
+            skills: [
+                { id: 'saw', cooldown: 14, remainingCd: 0, activeTimer: 0, sawAngle: 0, hitMap: new Map() },
+                { id: 'shockwave', cooldown: 11, remainingCd: 0, activeTimer: 0 },
+                { id: 'magnet', cooldown: 16, remainingCd: 0, activeTimer: 0 }
+            ],
+            shockwaveRings: [],
+            lightningArcs: [],
+
+            // Kamera
+            camera: {
+                x: -140,
+                y: 140
+            },
+
+            // Virtueller Joystick
+            joystick: {
+                active: false,
+                originX: 0,
+                originY: 0,
+                currX: 0,
+                currY: 0,
+                dx: 0,
+                dy: 0,
+                touchId: null
+            },
+
+            keys: {},
+
+            // Spielobjekte
+            trees: [],
+            monsters: [],
+            stumps: [],
+            logs: [],
+            expCrystals: [],
+            bullets: [],
+            particles: [],
+            floatingTexts: [],
+            grassTufts: [],
+            rocks: []
+        };
+
+        const transitionTimers = [];
+        function clearTransitionTimers() {
+            while (transitionTimers.length > 0) {
+                clearTimeout(transitionTimers.pop());
+            }
+        }
+
+        function getCurrentBiome() {
+            return WORLD_BIOMES[(state.world - 1) % WORLD_BIOMES.length];
+        }
+
+        // Initialisiert einen neuen Run mit Anwendung der permanenten Gold-Eichel-Upgrades
+        function initWorld() {
+            clearTransitionTimers();
+
+            const bonusHp = (metaState.upgrades.hp || 0) * 30;
+            const bonusDmg = 1 + (metaState.upgrades.dmg || 0) * 0.15;
+            const bonusMagnet = (metaState.upgrades.magnet || 0) * 25;
+            const bonusWood = 1 + (metaState.upgrades.wood || 0) * 0.2;
+
+            state.paused = false;
+            state.gameOver = false;
+            state.world = 1;
+            state.treesFelledTotal = 0;
+            state.monstersKilledTotal = 0;
+            state.acornsEarnedThisRun = 0;
+            state.monstersUnlocked = false;
+            state.worldTransitioning = false;
+            state.wood = 12;
+            state.exp = 0;
+            state.maxExp = 110;
+            state.level = 1;
+            state.maxHp = 100 + bonusHp;
+            state.hp = state.maxHp;
+            state.invulnTimer = 0;
+            state.passiveRegenTimer = 0;
+            state.campfireHealAccum = 0;
+            state.weaponKey = 'pistol';
+            state.ownedWeapons = new Set(['pistol']);
+            state.damageMult = bonusDmg;
+            state.fireRateMult = 1.0;
+            state.woodGainMult = bonusWood;
+            state.moveSpeed = 225;
+            state.magnetRange = 130 + bonusMagnet;
+            state.frenzyTimer = 0;
+            state.screenShake = 0;
+            state.companions = [];
+            state.collectorCat = null;
+            state.floatingTexts = [];
+            state.shockwaveRings = [];
+            state.lightningArcs = [];
+            state.player.vx = 0;
+            state.player.vy = 0;
+            state.player.knockX = 0;
+            state.player.knockY = 0;
+            state.joystick.active = false;
+            state.joystick.dx = 0;
+            state.joystick.dy = 0;
+            state.joystick.touchId = null;
+
+            state.skills.forEach(s => {
+                s.remainingCd = 0;
+                s.activeTimer = 0;
+                if (s.hitMap) s.hitMap.clear();
+            });
+
+            // Overlays schließen
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('gameOverModal').classList.remove('flex');
+            document.getElementById('rewardModal').classList.add('hidden');
+            document.getElementById('rewardModal').classList.remove('flex');
+            document.getElementById('worldClearOverlay').classList.add('hidden');
+            document.getElementById('worldClearOverlay').classList.remove('flex');
+            document.getElementById('worldClearBackdrop').style.backgroundColor = 'rgba(30, 24, 21, 0)';
+            document.getElementById('monsterWarningBanner').classList.add('hidden');
+            document.getElementById('damageOverlay').classList.add('hidden');
+            document.getElementById('bossHudBar').classList.add('hidden');
+            document.getElementById('frenzyActiveBadge').classList.add('hidden');
+            document.getElementById('campfirePrompt').classList.add('hidden');
+
+            setupWorld(1);
+        }
+
+        function setupWorld(worldNum) {
+            state.world = worldNum;
+            state.worldTransitioning = false;
+            state.stumps = [];
+            state.logs = [];
+            state.expCrystals = [];
+            state.bullets = [];
+            state.particles = [];
+            state.grassTufts = [];
+            state.rocks = [];
+            state.shockwaveRings = [];
+            state.lightningArcs = [];
+
+            state.player.x = -140;
+            state.player.y = 140;
+            state.player.vx = 0;
+            state.player.vy = 0;
+            state.player.knockX = 0;
+            state.player.knockY = 0;
+            state.camera.x = state.player.x;
+            state.camera.y = state.player.y;
+
+            // Lagerfeuer-Position auf einer sicheren Lichtung nahe dem Start platzieren
+            state.campfire.x = -35;
+            state.campfire.y = 65;
+            state.campfire.boostCost = Math.max(8, 8 + (worldNum - 1) * 5);
+            document.getElementById('campfireCostText').textContent = state.campfire.boostCost;
+
+            state.companions.forEach((comp, idx) => {
+                comp.x = state.player.x - 24 - (idx % 3) * 14;
+                comp.y = state.player.y + 18 + Math.floor(idx / 3) * 14;
+            });
+
+            if (state.collectorCat) {
+                state.collectorCat.x = state.campfire.x + 25;
+                state.collectorCat.y = state.campfire.y + 20;
+            }
+
+            // Grasbüschel & Steine
+            for (let i = 0; i < 65; i++) {
+                state.grassTufts.push({
+                    x: -420 + Math.random() * 1450,
+                    y: -950 + Math.random() * 1300,
+                    scale: 0.7 + Math.random() * 0.6
+                });
+            }
+
+            for (let i = 0; i < 12; i++) {
+                state.rocks.push({
+                    x: -410 + Math.random() * 1350,
+                    y: -920 + Math.random() * 1240,
+                    scale: 0.75 + Math.random() * 0.55
+                });
+            }
+
+            generateFiniteForest(worldNum);
+            generateWorldMonsters(worldNum);
+            updateHud();
+        }
+
+        // Endlicher Wald mit Spezial-Bäumen (Normal, Giant, Gold, Kristall, Explosiv-Pilz)
+        function generateFiniteForest(worldNum) {
+            state.trees = [];
+            const targetCount = Math.min(38, 24 + (worldNum - 1) * 2);
+            const hpScale = Math.pow(2.3, Math.max(0, worldNum - 1));
+            const rewardScale = Math.pow(1.62, Math.max(0, worldNum - 1));
+
+            let attempts = 0;
+            while (state.trees.length < targetCount && attempts < 900) {
+                attempts++;
+                const tx = -380 + Math.random() * 1380;
+                const ty = -920 + Math.random() * 1240;
+
+                // Start-Lichtung & Lagerfeuer-Radius frei halten
+                if (Math.hypot(tx - state.player.x, ty - state.player.y) < 175) continue;
+                if (Math.hypot(tx - state.campfire.x, ty - state.campfire.y) < 135) continue;
+
+                let tooClose = false;
+                for (const existing of state.trees) {
+                    if (Math.hypot(tx - existing.x, ty - existing.y) < 76) {
+                        tooClose = true;
+                        break;
+                    }
+                }
+                if (tooClose) continue;
+
+                // Baum-Typ bestimmen
+                let treeType = 'normal';
+                const roll = Math.random();
+                if (roll < 0.11) {
+                    treeType = 'gold';
+                } else if (roll < 0.21) {
+                    treeType = 'crystal';
+                } else if (roll < 0.30 && (worldNum >= 2 || state.level >= 2)) {
+                    treeType = 'explosive';
+                } else if (worldNum >= 2 && roll < 0.48) {
+                    treeType = 'giant';
+                }
+
+                const scaleMap = {
+                    normal: 0.92 + Math.random() * 0.2,
+                    giant: 1.32 + Math.random() * 0.16,
+                    gold: 1.05 + Math.random() * 0.12,
+                    crystal: 1.02 + Math.random() * 0.12,
+                    explosive: 0.96 + Math.random() * 0.1
+                };
+
+                const baseHpMap = {
+                    normal: 85,
+                    giant: 215,
+                    gold: 135,
+                    crystal: 120,
+                    explosive: 65
+                };
+
+                const scale = scaleMap[treeType];
+                const maxHp = Math.max(20, Math.round(baseHpMap[treeType] * hpScale * (0.9 + Math.random() * 0.2)));
+                const baseWood = treeType === 'gold' ? 11 : treeType === 'giant' ? 7 : 3;
+                const baseExp = treeType === 'crystal' ? 95 : treeType === 'giant' ? 62 : 28;
+
+                state.trees.push({
+                    x: tx,
+                    y: ty,
+                    scale,
+                    treeType,
+                    hp: maxHp,
+                    maxHp,
+                    woodDrop: Math.max(2, Math.round(baseWood * rewardScale * state.woodGainMult)),
+                    expDrop: Math.max(10, Math.round(baseExp * rewardScale)),
+                    hitFlash: 0,
+                    shakeX: 0,
+                    alive: true
+                });
+            }
+
+            state.totalTreesInWorld = state.trees.length;
+        }
+
+        function generateWorldMonsters(worldNum) {
+            state.monsters = [];
+
+            if (worldNum < 2 && state.level < 3) {
+                state.totalMonstersInWorld = 0;
+                return;
+            }
+
+            const firstEncounter = !state.monstersUnlocked;
+            state.monstersUnlocked = true;
+
+            const count = Math.min(18, 4 + (worldNum - 1) * 2 + (state.level >= 3 && worldNum === 1 ? 3 : 0));
+            spawnMonsterWave(count, worldNum, true);
+            state.totalMonstersInWorld = state.monsters.length;
+
+            if (firstEncounter || worldNum === 2) {
+                showBannerMessage('⚠️ MONSTERS INCOMING!');
+            }
+        }
+
+        function spawnMonsterWave(count, worldNum, allowMiniBoss = false) {
+            const hpScale = Math.pow(2.05, Math.max(0, worldNum - 1));
+            const dmgScale = Math.pow(1.4, Math.max(0, worldNum - 1));
+            const rewardScale = Math.pow(1.58, Math.max(0, worldNum - 1));
+
+            for (let i = 0; i < count; i++) {
+                let mx = 240;
+                let my = -240;
+                let attempts = 0;
+                do {
+                    mx = -340 + Math.random() * 1240;
+                    my = -850 + Math.random() * 1080;
+                    attempts++;
+                } while (Math.hypot(mx - state.player.x, my - state.player.y) < 340 && attempts < 45);
+
+                let type = 'slime';
+                const roll = Math.random();
+                if (worldNum >= 3 && roll < 0.18) {
+                    type = 'golem';
+                } else if (roll < 0.48) {
+                    type = 'goblin';
+                }
+
+                const cfg = {
+                    slime: { baseHp: 75, speed: 95, dmg: 12, radius: 22, scale: 1.0, wood: 3, exp: 35 },
+                    goblin: { baseHp: 62, speed: 145, dmg: 15, radius: 20, scale: 1.0, wood: 4, exp: 42 },
+                    golem: { baseHp: 310, speed: 64, dmg: 26, radius: 34, scale: 1.35, wood: 10, exp: 110 }
+                }[type];
+
+                const maxHp = Math.max(15, Math.round(cfg.baseHp * hpScale * (0.9 + Math.random() * 0.2)));
+
+                state.monsters.push({
+                    type,
+                    isBoss: false,
+                    bossName: '',
+                    x: mx,
+                    y: my,
+                    hp: maxHp,
+                    maxHp,
+                    speed: cfg.speed + Math.random() * 12,
+                    damage: Math.max(6, Math.round(cfg.dmg * dmgScale)),
+                    radius: cfg.radius,
+                    scale: cfg.scale,
+                    woodDrop: Math.max(2, Math.round(cfg.wood * rewardScale * state.woodGainMult)),
+                    expDrop: Math.round(cfg.exp * rewardScale),
+                    acornDrop: 0,
+                    hitFlash: 0,
+                    attackCooldown: 0,
+                    hopPhase: Math.random() * Math.PI * 2,
+                    facing: -1,
+                    alive: true
+                });
+            }
+
+            // Mini-Boss ab Welt 3 spawnen (Wut-Golem oder Schattenwolf)
+            if (allowMiniBoss && worldNum >= 3) {
+                const isWolf = worldNum % 2 === 0;
+                const bossType = isWolf ? 'shadowwolf' : 'ragegolem';
+                const bossName = isWolf ? '🐺 SCHATTENWOLF (MINI-BOSS)' : '👹 WUT-GOLEM (MINI-BOSS)';
+                const bossBaseHp = isWolf ? 880 : 1150;
+                const bossMaxHp = Math.round(bossBaseHp * Math.pow(2.0, worldNum - 3));
+
+                state.monsters.push({
+                    type: bossType,
+                    isBoss: true,
+                    bossName,
+                    x: 460,
+                    y: -480,
+                    hp: bossMaxHp,
+                    maxHp: bossMaxHp,
+                    speed: isWolf ? 132 : 76,
+                    damage: Math.max(18, Math.round((isWolf ? 24 : 32) * dmgScale)),
+                    radius: 42,
+                    scale: 1.65,
+                    woodDrop: Math.round(22 * rewardScale * state.woodGainMult),
+                    expDrop: Math.round(240 * rewardScale),
+                    acornDrop: 2 + Math.floor(worldNum / 2),
+                    hitFlash: 0,
+                    attackCooldown: 0,
+                    hopPhase: 0,
+                    facing: -1,
+                    alive: true
+                });
+
+                showBannerMessage(`⚠️ ${bossName}!`);
+            }
+        }
+
+        function showBannerMessage(text) {
+            const banner = document.getElementById('monsterWarningBanner');
+            document.getElementById('monsterWarningText').textContent = text;
+            banner.classList.remove('hidden');
+            const tid = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 2500);
+            transitionTimers.push(tid);
+        }
+
+        // ==========================================
+        // 5. CANVAS SETUP & RESIZE
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            state.width = window.innerWidth || 800;
+            state.height = window.innerHeight || 600;
+            canvas.width = Math.floor(state.width * dpr);
+            canvas.height = Math.floor(state.height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ==========================================
+        // 6. EINGABE (Joystick, Tastatur & Aktive Skills)
+        // ==========================================
+        function hideTutorial() {
+            if (!state.hasMoved) {
+                state.hasMoved = true;
+                const hint = document.getElementById('tutorialHint');
+                if (hint) hint.style.display = 'none';
+            }
+        }
+
+        canvas.addEventListener('touchstart', (e) => {
+            sfx.init();
+            if (!state.started || state.paused || state.gameOver) return;
+            for (const touch of e.changedTouches) {
+                if (!state.joystick.active) {
+                    state.joystick.active = true;
+                    state.joystick.touchId = touch.identifier;
+                    state.joystick.originX = touch.clientX;
+                    state.joystick.originY = touch.clientY;
+                    state.joystick.currX = touch.clientX;
+                    state.joystick.currY = touch.clientY;
+                    state.joystick.dx = 0;
+                    state.joystick.dy = 0;
+                    hideTutorial();
+                }
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!state.joystick.active) return;
+            for (const touch of e.changedTouches) {
+                if (touch.identifier === state.joystick.touchId) {
+                    updateJoystickVector(touch.clientX, touch.clientY);
+                }
+            }
+        }, { passive: true });
+
+        function endTouch(e) {
+            for (const touch of e.changedTouches) {
+                if (touch.identifier === state.joystick.touchId) {
+                    state.joystick.active = false;
+                    state.joystick.touchId = null;
+                    state.joystick.dx = 0;
+                    state.joystick.dy = 0;
+                }
+            }
+        }
+        canvas.addEventListener('touchend', endTouch, { passive: true });
+        canvas.addEventListener('touchcancel', endTouch, { passive: true });
+
+        canvas.addEventListener('mousedown', (e) => {
+            sfx.init();
+            if (!state.started || state.paused || state.gameOver || e.button !== 0) return;
+            state.joystick.active = true;
+            state.joystick.originX = e.clientX;
+            state.joystick.originY = e.clientY;
+            state.joystick.currX = e.clientX;
+            state.joystick.currY = e.clientY;
+            state.joystick.dx = 0;
+            state.joystick.dy = 0;
+            hideTutorial();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!state.joystick.active || state.joystick.touchId !== null) return;
+            updateJoystickVector(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (state.joystick.active && state.joystick.touchId === null) {
+                state.joystick.active = false;
+                state.joystick.dx = 0;
+                state.joystick.dy = 0;
+            }
+        });
+
+        function updateJoystickVector(clientX, clientY) {
+            const maxRadius = 56;
+            const rawDx = clientX - state.joystick.originX;
+            const rawDy = clientY - state.joystick.originY;
+            const dist = Math.hypot(rawDx, rawDy);
+
+            if (dist === 0) {
+                state.joystick.currX = state.joystick.originX;
+                state.joystick.currY = state.joystick.originY;
+                state.joystick.dx = 0;
+                state.joystick.dy = 0;
+                return;
+            }
+
+            if (dist > maxRadius) {
+                state.joystick.currX = state.joystick.originX + (rawDx / dist) * maxRadius;
+                state.joystick.currY = state.joystick.originY + (rawDy / dist) * maxRadius;
+                state.joystick.dx = rawDx / dist;
+                state.joystick.dy = rawDy / dist;
+            } else {
+                state.joystick.currX = clientX;
+                state.joystick.currY = clientY;
+                state.joystick.dx = rawDx / maxRadius;
+                state.joystick.dy = rawDy / maxRadius;
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            sfx.init();
+            state.keys[e.code] = true;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+                hideTutorial();
+            }
+            if (state.started && !state.paused && !state.gameOver) {
+                if (e.code === 'Digit1') activateSkill(0);
+                if (e.code === 'Digit2') activateSkill(1);
+                if (e.code === 'Digit3') activateSkill(2);
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            state.keys[e.code] = false;
+        });
+
+        // Aktive Skills auslösen
+        function activateSkill(index) {
+            sfx.init();
+            if (!state.started || state.paused || state.gameOver) return;
+            const skill = state.skills[index];
+            if (!skill || skill.remainingCd > 0) return;
+
+            const weapon = WEAPONS[state.weaponKey] || WEAPONS.pistol;
+            const basePower = weapon.damage * state.damageMult;
+
+            if (index === 0) {
+                // 1) Sägeblatt-Sturm (5 Sekunden rotierende Sägen um die Katze)
+                skill.remainingCd = skill.cooldown;
+                skill.activeTimer = 5.0;
+                skill.sawAngle = 0;
+                skill.hitMap.clear();
+                sfx.playSkill();
+                state.floatingTexts.push({
+                    x: state.player.x,
+                    y: state.player.y - 46,
+                    vy: -55,
+                    text: '🪚 SÄGEBLATT-STURM!',
+                    color: '#38bdf8',
+                    scale: 1.15,
+                    life: 0.9,
+                    maxLife: 0.9
+                });
+            } else if (index === 1) {
+                // 2) Schockwelle (stößt Monster weg + hoher Flächenschaden)
+                skill.remainingCd = skill.cooldown;
+                sfx.playExplosion();
+                state.screenShake = Math.max(state.screenShake, 10);
+                state.shockwaveRings.push({
+                    x: state.player.x,
+                    y: state.player.y,
+                    radius: 20,
+                    maxRadius: 270,
+                    life: 0.42,
+                    maxLife: 0.42
+                });
+
+                const waveDmg = Math.max(45, Math.round(basePower * 3.8));
+                for (const m of state.monsters) {
+                    if (!m.alive) continue;
+                    const dist = Math.hypot(m.x - state.player.x, m.y - state.player.y);
+                    if (dist <= 275) {
+                        damageMonster(m, waveDmg, 0);
+                        const pushAngle = Math.atan2(m.y - state.player.y, m.x - state.player.x);
+                        const knockStrength = m.isBoss ? 55 : 155;
+                        m.x += Math.cos(pushAngle) * knockStrength;
+                        m.y += Math.sin(pushAngle) * knockStrength;
+                    }
+                }
+                for (const tree of state.trees) {
+                    if (!tree.alive) continue;
+                    if (Math.hypot(tree.x - state.player.x, tree.y - state.player.y) <= 230) {
+                        damageTree(tree, Math.round(waveDmg * 0.85), 0);
+                    }
+                }
+            } else if (index === 2) {
+                // 3) Holz-Magnet-Puls (zieht sofort alle Holzstämme & EXP-Kristalle auf der gesamten Karte an)
+                skill.remainingCd = skill.cooldown;
+                skill.activeTimer = 2.8;
+                sfx.playSkill();
+                state.floatingTexts.push({
+                    x: state.player.x,
+                    y: state.player.y - 46,
+                    vy: -55,
+                    text: '🧲 MAGNET-PULS!',
+                    color: '#d8b4fe',
+                    scale: 1.15,
+                    life: 0.9,
+                    maxLife: 0.9
+                });
+            }
+            updateSkillButtonsUI();
+        }
+
+        document.getElementById('skillBtn0').addEventListener('click', () => activateSkill(0));
+        document.getElementById('skillBtn1').addEventListener('click', () => activateSkill(1));
+        document.getElementById('skillBtn2').addEventListener('click', () => activateSkill(2));
+
+        // Lagerfeuer-Boost Button
+        document.getElementById('campfireBoostBtn').addEventListener('click', () => {
+            sfx.init();
+            if (state.paused || state.gameOver) return;
+            const cost = state.campfire.boostCost;
+            if (state.wood < cost) return;
+
+            state.wood -= cost;
+            state.frenzyTimer = 14.0;
+            sfx.playUnlock();
+            updateHud();
+            state.floatingTexts.push({
+                x: state.player.x,
+                y: state.player.y - 48,
+                vy: -60,
+                text: '🔥 KAMPFRAUSCH AKTIV!',
+                color: '#fb923c',
+                scale: 1.2,
+                life: 1.0,
+                maxLife: 1.0
+            });
+        });
+
+        document.getElementById('muteBtn').addEventListener('click', () => {
+            sfx.init();
+            sfx.muted = !sfx.muted;
+            document.getElementById('muteBtn').textContent = sfx.muted ? '🔇' : '🔊';
+        });
+
+        // ==========================================
+        // 7. SPIEL-LOGIK & UPDATE LOOP
+        // ==========================================
+        function update(dt) {
+            if (!state.started || state.paused || state.gameOver) return;
+
+            if (state.screenShake > 0) {
+                state.screenShake = Math.max(0, state.screenShake - dt * 28);
+            }
+            if (state.invulnTimer > 0) {
+                state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+            }
+
+            // Kampfrausch-Timer
+            if (state.frenzyTimer > 0) {
+                state.frenzyTimer = Math.max(0, state.frenzyTimer - dt);
+                const badge = document.getElementById('frenzyActiveBadge');
+                badge.classList.remove('hidden');
+                document.getElementById('frenzyTimerText').textContent = `${state.frenzyTimer.toFixed(1)}s`;
+                if (state.frenzyTimer <= 0) {
+                    badge.classList.add('hidden');
+                }
+            }
+
+            // Skill-Abklingzeiten & aktive Effekte aktualisieren
+            updateSkills(dt);
+
+            // Lagerfeuer-Heilung & Interaktion prüfen
+            state.campfire.flamePhase += dt * 9;
+            const distToCampfire = Math.hypot(state.player.x - state.campfire.x, state.player.y - state.campfire.y);
+            const campfirePrompt = document.getElementById('campfirePrompt');
+            const campfireBtn = document.getElementById('campfireBoostBtn');
+
+            if (distToCampfire <= state.campfire.radius) {
+                // Im warmen Lichtkreis langsam heilen
+                if (state.hp < state.maxHp) {
+                    state.campfireHealAccum += dt * (state.maxHp * 0.09);
+                    if (state.campfireHealAccum >= 1) {
+                        const healPts = Math.floor(state.campfireHealAccum);
+                        state.campfireHealAccum -= healPts;
+                        state.hp = Math.min(state.maxHp, state.hp + healPts);
+                        updateHud();
+                    }
+                }
+                campfirePrompt.classList.remove('hidden');
+                const canAffordBoost = state.wood >= state.campfire.boostCost;
+                campfireBtn.disabled = !canAffordBoost;
+                campfireBtn.classList.toggle('opacity-60', !canAffordBoost);
+            } else {
+                campfirePrompt.classList.add('hidden');
+                // Sehr langsame passive HP-Regeneration außerhalb
+                if (state.hp < state.maxHp && state.invulnTimer <= 0) {
+                    state.passiveRegenTimer += dt;
+                    if (state.passiveRegenTimer >= 1.2) {
+                        state.passiveRegenTimer = 0;
+                        state.hp = Math.min(state.maxHp, state.hp + 2);
+                        updateHud();
+                    }
+                }
+            }
+
+            // 1. Spieler-Bewegung
+            state.player.knockX *= Math.pow(0.05, dt);
+            state.player.knockY *= Math.pow(0.05, dt);
+
+            let moveX = state.joystick.dx;
+            let moveY = state.joystick.dy;
+
+            if (state.keys['KeyW'] || state.keys['ArrowUp']) moveY -= 1;
+            if (state.keys['KeyS'] || state.keys['ArrowDown']) moveY += 1;
+            if (state.keys['KeyA'] || state.keys['ArrowLeft']) moveX -= 1;
+            if (state.keys['KeyD'] || state.keys['ArrowRight']) moveX += 1;
+
+            const moveLen = Math.hypot(moveX, moveY);
+            if (moveLen > 1) {
+                moveX /= moveLen;
+                moveY /= moveLen;
+            }
+
+            const speedMult = state.frenzyTimer > 0 ? 1.25 : 1.0;
+            state.player.vx = moveX * state.moveSpeed * speedMult;
+            state.player.vy = moveY * state.moveSpeed * speedMult;
+            state.player.x += (state.player.vx + state.player.knockX) * dt;
+            state.player.y += (state.player.vy + state.player.knockY) * dt;
+
+            state.player.x = Math.max(-440, Math.min(1040, state.player.x));
+            state.player.y = Math.max(-960, Math.min(360, state.player.y));
+
+            if (Math.hypot(state.player.vx, state.player.vy) > 12) {
+                state.player.walkCycle += dt * 14;
+                if (Math.abs(moveX) > 0.1) {
+                    state.player.facing = moveX >= 0 ? 1 : -1;
+                }
+            } else {
+                state.player.walkCycle = 0;
+            }
+
+            // Kamera folgt der Spieler-Katze
+            state.camera.x += (state.player.x - state.camera.x) * Math.min(1, dt * 8);
+            state.camera.y += (state.player.y - state.camera.y) * Math.min(1, dt * 8);
+
+            // Begleiter-Katzen ("Cat +1")
+            state.companions.forEach((comp, idx) => {
+                const formationAngle = (idx * 2.1) + 2.4;
+                const formationDist = 46 + Math.floor(idx / 3) * 28;
+                const targetX = state.player.x + Math.cos(formationAngle) * formationDist;
+                const targetY = state.player.y + Math.sin(formationAngle) * formationDist;
+
+                const cdx = targetX - comp.x;
+                const cdy = targetY - comp.y;
+                const cdist = Math.hypot(cdx, cdy);
+
+                if (cdist > 6) {
+                    comp.x += cdx * Math.min(1, dt * 5.2);
+                    comp.y += cdy * Math.min(1, dt * 5.2);
+                    comp.walkCycle += dt * 14;
+                    if (Math.abs(cdx) > 1) comp.facing = cdx >= 0 ? 1 : -1;
+                } else {
+                    comp.walkCycle = 0;
+                }
+            });
+
+            // Sägewerk-Sammler-Katze (sammelt selbstständig Holz auf der ganzen Karte)
+            if (state.collectorCat) {
+                updateCollectorCat(dt);
+            }
+
+            // 2. Bäume aktualisieren
+            let aliveTreesCount = 0;
+            for (const tree of state.trees) {
+                if (!tree.alive) continue;
+                aliveTreesCount++;
+                if (tree.hitFlash > 0) tree.hitFlash = Math.max(0, tree.hitFlash - dt * 6);
+                if (Math.abs(tree.shakeX) > 0.1) tree.shakeX *= 0.8;
+                else tree.shakeX = 0;
+            }
+
+            // 2b. Monster & Mini-Bosse aktualisieren
+            let aliveMonstersCount = 0;
+            let activeBoss = null;
+            for (const m of state.monsters) {
+                if (!m.alive) continue;
+                aliveMonstersCount++;
+                if (m.isBoss) activeBoss = m;
+
+                if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt * 6);
+                if (m.attackCooldown > 0) m.attackCooldown = Math.max(0, m.attackCooldown - dt);
+                m.hopPhase += dt * (m.type === 'goblin' || m.type === 'shadowwolf' ? 13 : m.type === 'slime' ? 9 : 6);
+
+                const dx = state.player.x - m.x;
+                const dy = state.player.y - m.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > 1) {
+                    m.facing = dx >= 0 ? 1 : -1;
+                    const chaseRange = m.isBoss ? 1400 : 780;
+                    if (dist < chaseRange && dist > m.radius + 10) {
+                        m.x += (dx / dist) * m.speed * dt;
+                        m.y += (dy / dist) * m.speed * dt;
+                    }
+                }
+
+                for (const other of state.monsters) {
+                    if (other === m || !other.alive) continue;
+                    const sdx = m.x - other.x;
+                    const sdy = m.y - other.y;
+                    const sdist = Math.hypot(sdx, sdy);
+                    const minSep = m.radius + other.radius;
+                    if (sdist > 0.001 && sdist < minSep) {
+                        const push = (minSep - sdist) * 3 * dt;
+                        m.x += (sdx / sdist) * push;
+                        m.y += (sdy / sdist) * push;
+                    }
+                }
+
+                if (dist <= m.radius + 16 && m.attackCooldown <= 0) {
+                    m.attackCooldown = 0.95;
+                    damagePlayer(m.damage, m.x, m.y);
+                }
+            }
+
+            // Boss-HUD ein-/ausblenden
+            const bossHud = document.getElementById('bossHudBar');
+            if (activeBoss) {
+                bossHud.classList.remove('hidden');
+                document.getElementById('bossNameText').textContent = activeBoss.bossName;
+                document.getElementById('bossHpText').textContent = `${Math.max(0, Math.ceil(activeBoss.hp)).toLocaleString('en-US')} / ${activeBoss.maxHp.toLocaleString('en-US')}`;
+                const bPct = Math.max(0, Math.min(100, (activeBoss.hp / Math.max(1, activeBoss.maxHp)) * 100));
+                document.getElementById('bossHpFill').style.width = `${bPct}%`;
+            } else {
+                bossHud.classList.add('hidden');
+            }
+
+            // 3. Auto-Targeting & Schießen
+            const weapon = WEAPONS[state.weaponKey] || WEAPONS.pistol;
+            updateShooter(state.player, weapon, 1.0, dt, true);
+            for (const comp of state.companions) {
+                updateShooter(comp, weapon, 0.72, dt, false);
+            }
+
+            // 4. Projektile bewegen & Kollisionen prüfen
+            for (let i = state.bullets.length - 1; i >= 0; i--) {
+                const b = state.bullets[i];
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                b.life -= dt;
+
+                if (b.life <= 0) {
+                    state.bullets.splice(i, 1);
+                    continue;
+                }
+
+                let bulletConsumed = false;
+
+                // Treffer auf Monster
+                for (const m of state.monsters) {
+                    if (!m.alive || b.hitEntities.has(m)) continue;
+                    const hitDist = Math.hypot(b.x - m.x, b.y - (m.y - 14 * m.scale));
+                    if (hitDist < (m.radius + 10)) {
+                        b.hitEntities.add(m);
+                        damageMonster(m, b.damage, b.aoeRadius);
+                        spawnMonsterSparks(b.x, b.y, m.type, 4);
+                        sfx.playWoodHit();
+
+                        if (b.chainCount > 0) {
+                            triggerChainLightning(m, Math.round(b.damage * 0.75), b.chainCount);
+                        }
+
+                        if (!b.pierce) {
+                            state.bullets.splice(i, 1);
+                            bulletConsumed = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (bulletConsumed) continue;
+
+                // Treffer auf Bäume
+                for (const tree of state.trees) {
+                    if (!tree.alive || b.hitEntities.has(tree)) continue;
+                    const hitDist = Math.hypot(b.x - tree.x, b.y - (tree.y - 24 * tree.scale));
+                    if (hitDist < 34 * tree.scale) {
+                        b.hitEntities.add(tree);
+                        damageTree(tree, b.damage, b.aoeRadius);
+                        spawnWoodChips(b.x, b.y, 3);
+                        sfx.playWoodHit();
+
+                        if (!b.pierce) {
+                            state.bullets.splice(i, 1);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 5. Holzstämme & EXP-Kristalle einsammeln
+            const allTargetsCleared = aliveTreesCount === 0 && aliveMonstersCount === 0;
+            const magnetSkillActive = state.skills[2].activeTimer > 0;
+
+            for (let i = state.logs.length - 1; i >= 0; i--) {
+                const log = state.logs[i];
+                if (log.bounceTimer > 0 && !allTargetsCleared && !magnetSkillActive) {
+                    log.bounceTimer -= dt;
+                    log.x += log.vx * dt;
+                    log.y += log.vy * dt;
+                    log.z = Math.abs(Math.sin(log.bounceTimer * 12)) * 18 * log.bounceTimer;
+                } else {
+                    log.z = 0;
+                    const dx = state.player.x - log.x;
+                    const dy = state.player.y - log.y;
+                    const dist = Math.hypot(dx, dy);
+                    const effectiveMagnet = (allTargetsCleared || magnetSkillActive) ? 4500 : state.magnetRange;
+
+                    if (dist < effectiveMagnet) {
+                        if (dist > 0.001) {
+                            const pullSpeed = (allTargetsCleared || magnetSkillActive) ? 920 : 540;
+                            log.x += (dx / dist) * pullSpeed * dt;
+                            log.y += (dy / dist) * pullSpeed * dt;
+                        }
+
+                        if (dist < 30) {
+                            state.wood += log.amount;
+                            updateHud();
+                            sfx.playLogPickup();
+                            state.logs.splice(i, 1);
+                            continue;
+                        }
+                    }
+                }
+            }
+
+            for (let i = state.expCrystals.length - 1; i >= 0; i--) {
+                const crys = state.expCrystals[i];
+                if (crys.bounceTimer > 0 && !allTargetsCleared && !magnetSkillActive) {
+                    crys.bounceTimer -= dt;
+                    crys.x += crys.vx * dt;
+                    crys.y += crys.vy * dt;
+                    crys.z = Math.abs(Math.sin(crys.bounceTimer * 12)) * 16 * crys.bounceTimer;
+                } else {
+                    crys.z = 0;
+                    const dx = state.player.x - crys.x;
+                    const dy = state.player.y - crys.y;
+                    const dist = Math.hypot(dx, dy);
+                    const effectiveMagnet = (allTargetsCleared || magnetSkillActive) ? 4500 : state.magnetRange + 30;
+
+                    if (dist < effectiveMagnet) {
+                        if (dist > 0.001) {
+                            const pullSpeed = (allTargetsCleared || magnetSkillActive) ? 950 : 580;
+                            crys.x += (dx / dist) * pullSpeed * dt;
+                            crys.y += (dy / dist) * pullSpeed * dt;
+                        }
+
+                        if (dist < 30) {
+                            gainExp(crys.amount);
+                            sfx.playLogPickup();
+                            state.expCrystals.splice(i, 1);
+                            continue;
+                        }
+                    }
+                }
+            }
+
+            // 6. Nächste Welt sobald alle Bäume gefällt, Monster besiegt und Loot gesammelt ist
+            if (allTargetsCleared && state.logs.length === 0 && state.expCrystals.length === 0 && !state.worldTransitioning && !state.paused && !state.gameOver) {
+                triggerWorldClearTransition();
+            }
+
+            // 7. Partikel, Schockwellen, Blitze & Schwebende Zahlen
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 420 * dt;
+                p.life -= dt;
+                if (p.life <= 0) state.particles.splice(i, 1);
+            }
+
+            for (let i = state.shockwaveRings.length - 1; i >= 0; i--) {
+                const r = state.shockwaveRings[i];
+                r.life -= dt;
+                const progress = 1 - Math.max(0, r.life / r.maxLife);
+                r.radius = 20 + (r.maxRadius - 20) * progress;
+                if (r.life <= 0) state.shockwaveRings.splice(i, 1);
+            }
+
+            for (let i = state.lightningArcs.length - 1; i >= 0; i--) {
+                state.lightningArcs[i].life -= dt;
+                if (state.lightningArcs[i].life <= 0) state.lightningArcs.splice(i, 1);
+            }
+
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.vy *= 0.94;
+                ft.life -= dt;
+                if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+            }
+        }
+
+        function updateSkills(dt) {
+            let needsUiUpdate = false;
+            const weapon = WEAPONS[state.weaponKey] || WEAPONS.pistol;
+
+            state.skills.forEach((skill, idx) => {
+                if (skill.remainingCd > 0) {
+                    skill.remainingCd = Math.max(0, skill.remainingCd - dt);
+                    needsUiUpdate = true;
+                }
+                if (skill.activeTimer > 0) {
+                    skill.activeTimer = Math.max(0, skill.activeTimer - dt);
+
+                    // Sägeblatt-Sturm Schaden an Bäumen und Monstern im Umkreis
+                    if (idx === 0) {
+                        skill.sawAngle += dt * 9.5;
+                        const sawRadius = 86;
+                        const sawDmg = Math.max(25, Math.round(weapon.damage * state.damageMult * 1.45));
+
+                        for (const [target, cd] of skill.hitMap.entries()) {
+                            if (cd - dt <= 0) skill.hitMap.delete(target);
+                            else skill.hitMap.set(target, cd - dt);
+                        }
+
+                        for (const m of state.monsters) {
+                            if (!m.alive || skill.hitMap.has(m)) continue;
+                            if (Math.hypot(m.x - state.player.x, m.y - state.player.y) <= sawRadius + m.radius) {
+                                skill.hitMap.set(m, 0.25);
+                                damageMonster(m, sawDmg, 0);
+                                spawnMonsterSparks(m.x, m.y - 12, m.type, 3);
+                            }
+                        }
+
+                        for (const tree of state.trees) {
+                            if (!tree.alive || skill.hitMap.has(tree)) continue;
+                            if (Math.hypot(tree.x - state.player.x, tree.y - state.player.y) <= sawRadius + 24 * tree.scale) {
+                                skill.hitMap.set(tree, 0.25);
+                                damageTree(tree, sawDmg, 0);
+                                spawnWoodChips(tree.x, tree.y - 16, 2);
+                            }
+                        }
+                    }
+                }
+            });
+
+            if (needsUiUpdate) {
+                updateSkillButtonsUI();
+            }
+        }
+
+        function updateSkillButtonsUI() {
+            state.skills.forEach((skill, idx) => {
+                const btn = document.getElementById(`skillBtn${idx}`);
+                const overlay = document.getElementById(`skillCdOverlay${idx}`);
+                if (!btn || !overlay) return;
+
+                if (skill.remainingCd > 0) {
+                    btn.disabled = true;
+                    overlay.classList.remove('hidden');
+                    overlay.textContent = `${Math.ceil(skill.remainingCd)}s`;
+                } else {
+                    btn.disabled = false;
+                    overlay.classList.add('hidden');
+                }
+            });
+        }
+
+        function updateCollectorCat(dt) {
+            const cat = state.collectorCat;
+            // Nächsten Holzstamm oder Kristall auf der Karte suchen
+            let targetItem = null;
+            let bestDist = Infinity;
+
+            for (const log of state.logs) {
+                if (log.bounceTimer > 0) continue;
+                const d = Math.hypot(log.x - cat.x, log.y - cat.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    targetItem = { kind: 'log', ref: log };
+                }
+            }
+            if (!targetItem) {
+                for (const crys of state.expCrystals) {
+                    if (crys.bounceTimer > 0) continue;
+                    const d = Math.hypot(crys.x - cat.x, crys.y - cat.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        targetItem = { kind: 'crystal', ref: crys };
+                    }
+                }
+            }
+
+            const destX = targetItem ? targetItem.ref.x : (state.player.x + 42);
+            const destY = targetItem ? targetItem.ref.y : (state.player.y + 32);
+            const dx = destX - cat.x;
+            const dy = destY - cat.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > 6) {
+                const speed = targetItem ? 330 : 240;
+                cat.x += (dx / dist) * speed * dt;
+                cat.y += (dy / dist) * speed * dt;
+                cat.walkCycle += dt * 16;
+                if (Math.abs(dx) > 1) cat.facing = dx >= 0 ? 1 : -1;
+            } else {
+                cat.walkCycle = 0;
+            }
+
+            // Einsammeln wenn nah genug
+            for (let i = state.logs.length - 1; i >= 0; i--) {
+                const log = state.logs[i];
+                if (Math.hypot(log.x - cat.x, log.y - cat.y) < 34) {
+                    state.wood += log.amount;
+                    updateHud();
+                    sfx.playLogPickup();
+                    state.logs.splice(i, 1);
+                }
+            }
+            for (let i = state.expCrystals.length - 1; i >= 0; i--) {
+                const crys = state.expCrystals[i];
+                if (Math.hypot(crys.x - cat.x, crys.y - cat.y) < 34) {
+                    gainExp(crys.amount);
+                    sfx.playLogPickup();
+                    state.expCrystals.splice(i, 1);
+                }
+            }
+        }
+
+        function triggerChainLightning(sourceMonster, damage, jumps) {
+            let current = sourceMonster;
+            const visited = new Set([sourceMonster]);
+
+            for (let j = 0; j < jumps; j++) {
+                let nextMonster = null;
+                let bestDist = 230;
+                for (const m of state.monsters) {
+                    if (!m.alive || visited.has(m)) continue;
+                    const d = Math.hypot(m.x - current.x, m.y - current.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        nextMonster = m;
+                    }
+                }
+                if (!nextMonster) break;
+                visited.add(nextMonster);
+                state.lightningArcs.push({
+                    x1: current.x,
+                    y1: current.y - 16,
+                    x2: nextMonster.x,
+                    y2: nextMonster.y - 16,
+                    life: 0.18
+                });
+                applySingleMonsterDamage(nextMonster, damage);
+                current = nextMonster;
+            }
+        }
+
+        function triggerWorldClearTransition() {
+            state.worldTransitioning = true;
+            state.bullets = [];
+            sfx.playWorldClear();
+
+            const clearedWorld = state.world;
+            const nextWorld = clearedWorld + 1;
+            const nextBiome = WORLD_BIOMES[(nextWorld - 1) % WORLD_BIOMES.length];
+
+            const overlay = document.getElementById('worldClearOverlay');
+            const backdrop = document.getElementById('worldClearBackdrop');
+            document.getElementById('worldClearTitle').textContent = `WORLD ${clearedWorld} CLEARED!`;
+            document.getElementById('worldClearNextSub').textContent = `Weiter zu WORLD ${nextWorld} • ${nextBiome.name}`;
+
+            // +30% HP Heilung & Goldene Eicheln gutschreiben
+            const healAmount = Math.round(state.maxHp * 0.3);
+            state.hp = Math.min(state.maxHp, state.hp + healAmount);
+            const acornsGained = 2 + Math.floor(clearedWorld / 2);
+            metaState.acorns += acornsGained;
+            state.acornsEarnedThisRun += acornsGained;
+            saveMetaProgress();
+
+            document.getElementById('worldClearHealSub').textContent = `❤️ +${healAmount} HP geheilt!`;
+            document.getElementById('worldClearAcornSub').textContent = `🌰 +${acornsGained} Goldene Eicheln!`;
+            updateHud();
+
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+
+            const t1 = setTimeout(() => {
+                backdrop.style.backgroundColor = 'rgba(30, 24, 21, 0.92)';
+            }, 950);
+
+            const t2 = setTimeout(() => {
+                setupWorld(nextWorld);
+                backdrop.style.backgroundColor = 'rgba(30, 24, 21, 0)';
+            }, 1550);
+
+            const t3 = setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }, 2200);
+
+            transitionTimers.push(t1, t2, t3);
+        }
+
+        function damagePlayer(amount, sourceX, sourceY) {
+            if (state.invulnTimer > 0 || state.gameOver || state.paused) return;
+
+            state.hp = Math.max(0, state.hp - amount);
+            state.invulnTimer = 0.75;
+            state.screenShake = Math.max(state.screenShake, 8);
+            sfx.playPlayerHurt();
+
+            const angle = Math.atan2(state.player.y - sourceY, state.player.x - sourceX);
+            state.player.knockX = Math.cos(angle) * 290;
+            state.player.knockY = Math.sin(angle) * 290;
+
+            state.floatingTexts.push({
+                x: state.player.x,
+                y: state.player.y - 44,
+                vy: -75,
+                text: `-${amount}`,
+                color: '#ef4444',
+                scale: 1.35,
+                life: 0.85,
+                maxLife: 0.85
+            });
+
+            const dmgOverlay = document.getElementById('damageOverlay');
+            dmgOverlay.classList.remove('hidden', 'damage-vignette');
+            void dmgOverlay.offsetWidth;
+            dmgOverlay.classList.add('damage-vignette');
+
+            updateHud();
+
+            if (state.hp <= 0) {
+                triggerGameOver();
+            }
+        }
+
+        function triggerGameOver() {
+            state.gameOver = true;
+            state.joystick.active = false;
+            state.joystick.dx = 0;
+            state.joystick.dy = 0;
+            saveMetaProgress();
+
+            document.getElementById('goWorldText').textContent = `WORLD ${state.world}`;
+            document.getElementById('goLevelText').textContent = `Lv. ${state.level}`;
+            document.getElementById('goMonstersText').textContent = state.monstersKilledTotal;
+            document.getElementById('goAcornsEarnedText').textContent = `+${state.acornsEarnedThisRun}`;
+            renderMetaUpgrades();
+
+            const modal = document.getElementById('gameOverModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function findNearestTarget(x, y, maxRange) {
+            // Priorität 1: Feindliche Monster in Reichweite
+            let bestMonster = null;
+            let bestMonsterDist = maxRange * 1.15;
+            for (const m of state.monsters) {
+                if (!m.alive) continue;
+                const d = Math.hypot(m.x - x, m.y - y);
+                if (d < bestMonsterDist) {
+                    bestMonsterDist = d;
+                    bestMonster = m;
+                }
+            }
+            if (bestMonster) {
+                return { x: bestMonster.x, y: bestMonster.y, aimOffsetY: 14 * bestMonster.scale };
+            }
+
+            // Priorität 2: Bäume in Reichweite (Spezialbäume leicht bevorzugt)
+            let bestTree = null;
+            let bestTreeScore = Infinity;
+            for (const tree of state.trees) {
+                if (!tree.alive) continue;
+                const d = Math.hypot(tree.x - x, tree.y - y);
+                if (d < maxRange) {
+                    const priorityBonus = tree.treeType !== 'normal' ? -35 : 0;
+                    if (d + priorityBonus < bestTreeScore) {
+                        bestTreeScore = d + priorityBonus;
+                        bestTree = tree;
+                    }
+                }
+            }
+            if (bestTree) {
+                return { x: bestTree.x, y: bestTree.y, aimOffsetY: 22 };
+            }
+            return null;
+        }
+
+        function updateShooter(entity, weapon, dmgRatio, dt, isPlayer) {
+            if (entity.recoil > 0) entity.recoil = Math.max(0, entity.recoil - dt * 35);
+            entity.fireTimer -= dt;
+
+            const target = findNearestTarget(entity.x, entity.y, weapon.range);
+            if (!target) return;
+
+            const aimAngle = Math.atan2((target.y - target.aimOffsetY) - entity.y, target.x - entity.x);
+            entity.angle = aimAngle;
+            entity.facing = Math.cos(aimAngle) >= 0 ? 1 : -1;
+
+            if (entity.fireTimer <= 0) {
+                const frenzyRate = state.frenzyTimer > 0 ? 1.35 : 1.0;
+                const frenzyDmg = state.frenzyTimer > 0 ? 1.4 : 1.0;
+                const effectiveRate = weapon.fireRate * state.fireRateMult * frenzyRate;
+                entity.fireTimer = 1 / Math.max(0.5, effectiveRate);
+                entity.recoil = 7;
+
+                const muzzleDist = 26;
+                const startX = entity.x + Math.cos(aimAngle) * muzzleDist;
+                const startY = entity.y - 10 + Math.sin(aimAngle) * muzzleDist;
+
+                for (let p = 0; p < weapon.pellets; p++) {
+                    const spreadOffset = (Math.random() - 0.5) * weapon.spread;
+                    const finalAngle = aimAngle + spreadOffset;
+                    const dmg = Math.max(1, Math.round(weapon.damage * state.damageMult * frenzyDmg * dmgRatio * (0.92 + Math.random() * 0.16)));
+
+                    state.bullets.push({
+                        x: startX,
+                        y: startY,
+                        vx: Math.cos(finalAngle) * weapon.bulletSpeed,
+                        vy: Math.sin(finalAngle) * weapon.bulletSpeed,
+                        damage: dmg,
+                        color: weapon.color,
+                        radius: weapon.bulletRadius,
+                        life: weapon.range / weapon.bulletSpeed + 0.1,
+                        pierce: weapon.pierce,
+                        aoeRadius: weapon.aoeRadius,
+                        chainCount: weapon.chainCount || 0,
+                        hitEntities: new Set()
+                    });
+                }
+
+                if (isPlayer) {
+                    sfx.playShoot(weapon.pitch);
+                    if (weapon.id === 'gatling' || weapon.id === 'cannon' || weapon.isEvolution) {
+                        state.screenShake = Math.max(state.screenShake, 2.2);
+                    }
+                }
+            }
+        }
+
+        function damageTree(tree, amount, aoeRadius) {
+            if (!tree.alive) return;
+            applySingleTreeDamage(tree, amount);
+
+            if (aoeRadius > 0) {
+                for (const other of state.trees) {
+                    if (other !== tree && other.alive) {
+                        if (Math.hypot(other.x - tree.x, other.y - tree.y) <= aoeRadius) {
+                            applySingleTreeDamage(other, Math.max(1, Math.round(amount * 0.6)));
+                        }
+                    }
+                }
+            }
+        }
+
+        function applySingleTreeDamage(tree, amount) {
+            tree.hp -= amount;
+            tree.hitFlash = 1.0;
+            tree.shakeX = (Math.random() > 0.5 ? 1 : -1) * 6;
+
+            const isCrit = amount >= 180;
+            state.floatingTexts.push({
+                x: tree.x + (Math.random() - 0.5) * 26,
+                y: tree.y - 38 * tree.scale - Math.random() * 14,
+                vy: -65,
+                text: amount.toLocaleString('en-US'),
+                color: isCrit ? '#fde047' : '#ffffff',
+                scale: isCrit ? 1.25 : 1.0,
+                life: 0.65,
+                maxLife: 0.65
+            });
+
+            if (tree.hp <= 0) {
+                tree.alive = false;
+                state.treesFelledTotal += 1;
+                sfx.playTreeFall();
+
+                state.stumps.push({
+                    x: tree.x,
+                    y: tree.y,
+                    scale: tree.scale
+                });
+
+                spawnWoodChips(tree.x, tree.y - 20, tree.treeType === 'giant' ? 16 : 10);
+                updateHud();
+
+                // Spezial-Effekt beim Fällen eines Explosiv-Pilz-Baums!
+                if (tree.treeType === 'explosive') {
+                    sfx.playExplosion();
+                    state.screenShake = Math.max(state.screenShake, 9);
+                    state.shockwaveRings.push({
+                        x: tree.x,
+                        y: tree.y - 16,
+                        radius: 15,
+                        maxRadius: 210,
+                        life: 0.36,
+                        maxLife: 0.36
+                    });
+                    const blastDmg = Math.max(55, Math.round((WEAPONS[state.weaponKey]?.damage || 24) * state.damageMult * 3.5));
+                    for (const m of state.monsters) {
+                        if (m.alive && Math.hypot(m.x - tree.x, m.y - tree.y) <= 215) {
+                            damageMonster(m, blastDmg, 0);
+                        }
+                    }
+                }
+
+                // Holzstämme droppen
+                const logBundles = Math.min(5, Math.ceil(tree.woodDrop / 2));
+                const woodPerBundle = Math.max(1, Math.ceil(tree.woodDrop / logBundles));
+                for (let i = 0; i < logBundles; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 70 + Math.random() * 85;
+                    state.logs.push({
+                        x: tree.x,
+                        y: tree.y - 10,
+                        z: 15,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        bounceTimer: 0.45,
+                        amount: woodPerBundle
+                    });
+                }
+
+                // Kristallbäume lassen zusätzliche EXP-Kristalle fallen
+                if (tree.treeType === 'crystal') {
+                    for (let i = 0; i < 3; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const speed = 75 + Math.random() * 80;
+                        state.expCrystals.push({
+                            x: tree.x,
+                            y: tree.y - 12,
+                            z: 16,
+                            vx: Math.cos(angle) * speed,
+                            vy: Math.sin(angle) * speed,
+                            bounceTimer: 0.48,
+                            amount: Math.round(tree.expDrop * 0.4)
+                        });
+                    }
+                }
+
+                gainExp(tree.expDrop);
+            }
+        }
+
+        function damageMonster(monster, amount, aoeRadius) {
+            if (!monster.alive) return;
+            applySingleMonsterDamage(monster, amount);
+
+            if (aoeRadius > 0) {
+                for (const other of state.monsters) {
+                    if (other !== monster && other.alive) {
+                        if (Math.hypot(other.x - monster.x, other.y - monster.y) <= aoeRadius) {
+                            applySingleMonsterDamage(other, Math.max(1, Math.round(amount * 0.65)));
+                        }
+                    }
+                }
+            }
+        }
+
+        function applySingleMonsterDamage(monster, amount) {
+            if (!monster.alive) return;
+            monster.hp -= amount;
+            monster.hitFlash = 1.0;
+
+            const isCrit = amount >= 180;
+            state.floatingTexts.push({
+                x: monster.x + (Math.random() - 0.5) * 24,
+                y: monster.y - 36 * monster.scale - Math.random() * 14,
+                vy: -65,
+                text: amount.toLocaleString('en-US'),
+                color: isCrit ? '#fde047' : '#fda4af',
+                scale: isCrit ? 1.22 : 1.0,
+                life: 0.65,
+                maxLife: 0.65
+            });
+
+            if (monster.hp <= 0) {
+                monster.alive = false;
+                state.monstersKilledTotal += 1;
+                sfx.playMonsterDie();
+                spawnMonsterSparks(monster.x, monster.y - 15, monster.type, monster.isBoss ? 22 : 12);
+
+                // Goldene Eicheln von Mini-Bossen gutschreiben
+                if (monster.acornDrop > 0) {
+                    metaState.acorns += monster.acornDrop;
+                    state.acornsEarnedThisRun += monster.acornDrop;
+                    saveMetaProgress();
+                    state.floatingTexts.push({
+                        x: monster.x,
+                        y: monster.y - 52,
+                        vy: -55,
+                        text: `🌰 +${monster.acornDrop} GOLDENE EICHELN!`,
+                        color: '#fde047',
+                        scale: 1.3,
+                        life: 1.2,
+                        maxLife: 1.2
+                    });
+                }
+
+                updateHud();
+
+                // Holzstämme droppen
+                const logBundles = Math.min(5, Math.ceil(monster.woodDrop / 2));
+                const woodPerBundle = Math.max(1, Math.ceil(monster.woodDrop / logBundles));
+                for (let i = 0; i < logBundles; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 65 + Math.random() * 80;
+                    state.logs.push({
+                        x: monster.x,
+                        y: monster.y - 8,
+                        z: 12,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        bounceTimer: 0.45,
+                        amount: woodPerBundle
+                    });
+                }
+
+                // EXP-Kristalle droppen
+                const crystalCount = monster.isBoss ? 6 : monster.type === 'golem' ? 4 : 2;
+                const expPerCrystal = Math.max(5, Math.ceil(monster.expDrop / crystalCount));
+                for (let i = 0; i < crystalCount; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 75 + Math.random() * 85;
+                    state.expCrystals.push({
+                        x: monster.x,
+                        y: monster.y - 8,
+                        z: 14,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        bounceTimer: 0.48,
+                        amount: expPerCrystal
+                    });
+                }
+            }
+        }
+
+        function spawnMonsterSparks(x, y, type, count = 4) {
+            const palette = {
+                slime: ['#4ade80', '#22c55e', '#bbf7d0'],
+                goblin: ['#fb923c', '#ea580c', '#fde047'],
+                golem: ['#a8a29e', '#78716c', '#38bdf8'],
+                ragegolem: ['#f43f5e', '#fbbf24', '#78716c'],
+                shadowwolf: ['#a855f7', '#ec4899', '#38bdf8']
+            }[type] || ['#f43f5e', '#fb7185'];
+
+            for (let i = 0; i < count; i++) {
+                state.particles.push({
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * 190,
+                    vy: -90 - Math.random() * 140,
+                    size: 3.5 + Math.random() * 4.5,
+                    color: palette[Math.floor(Math.random() * palette.length)],
+                    life: 0.35 + Math.random() * 0.25
+                });
+            }
+        }
+
+        function spawnWoodChips(x, y, count) {
+            for (let i = 0; i < count; i++) {
+                state.particles.push({
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * 180,
+                    vy: -80 - Math.random() * 140,
+                    size: 3 + Math.random() * 4,
+                    color: Math.random() > 0.35 ? '#9c6234' : '#4f7b44',
+                    life: 0.35 + Math.random() * 0.25
+                });
+            }
+        }
+
+        function gainExp(amount) {
+            if (state.gameOver) return;
+            state.exp += amount;
+            if (state.exp >= state.maxExp) {
+                state.exp -= state.maxExp;
+                state.level += 1;
+                state.maxExp = Math.round(state.maxExp * 1.42);
+
+                if (state.level === 3 && !state.monstersUnlocked) {
+                    state.monstersUnlocked = true;
+                    spawnMonsterWave(4, state.world, false);
+                    state.totalMonstersInWorld = state.monsters.length;
+                    showBannerMessage('⚠️ MONSTERS INCOMING!');
+                }
+
+                updateHud();
+                openRewardModal();
+            } else {
+                updateHud();
+            }
+        }
+
+        // ==========================================
+        // 8. LEVEL-UP "PICK A REWARD" & WAFFEN-EVOLUTIONEN
+        // ==========================================
+        function openRewardModal() {
+            state.paused = true;
+            state.joystick.active = false;
+            state.joystick.dx = 0;
+            state.joystick.dy = 0;
+            sfx.playLevelUp();
+
+            renderRewardCards();
+
+            const modal = document.getElementById('rewardModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function buildRewardChoices() {
+            const scaleCost = Math.max(4, Math.round(5 + (state.level - 2) * 3.5 + (state.world - 1) * 4));
+            const pool = [];
+
+            const baseWeaponOrder = ['pistol', 'laser', 'assault', 'triple', 'gatling', 'cannon'];
+            const currentIdx = baseWeaponOrder.indexOf(state.weaponKey);
+
+            // Waffen-Evolution 1: Plasma-Salve (wenn Triple Blaster oder Gatling Gun vorhanden/erreicht)
+            if (!state.ownedWeapons.has('plasma') && (state.ownedWeapons.has('triple') || state.ownedWeapons.has('gatling') || currentIdx >= 3)) {
+                pool.push({
+                    type: 'weapon',
+                    weaponKey: 'plasma',
+                    iconType: 'plasma',
+                    title: 'EVOLUTION: Plasma-Salve',
+                    rarity: 'evo',
+                    cost: Math.max(12, Math.round(scaleCost * 1.45))
+                });
+            }
+
+            // Waffen-Evolution 2: Kettenblitz-Kanone (wenn Mega Cannon oder Plasma vorhanden)
+            if (!state.ownedWeapons.has('chainlightning') && (state.ownedWeapons.has('cannon') || state.ownedWeapons.has('plasma') || state.world >= 4)) {
+                pool.push({
+                    type: 'weapon',
+                    weaponKey: 'chainlightning',
+                    iconType: 'chainlightning',
+                    title: 'EVOLUTION: Kettenblitz',
+                    rarity: 'evo',
+                    cost: Math.max(16, Math.round(scaleCost * 1.75))
+                });
+            }
+
+            // Reguläre nächste Waffen-Stufen
+            if (currentIdx !== -1 && currentIdx < baseWeaponOrder.length - 1) {
+                const nextWKey = baseWeaponOrder[currentIdx + 1];
+                const nextW = WEAPONS[nextWKey];
+                pool.push({
+                    type: 'weapon',
+                    weaponKey: nextWKey,
+                    iconType: nextWKey,
+                    title: nextW.name,
+                    rarity: currentIdx >= 2 ? 'gold' : 'blue',
+                    cost: Math.max(6, Math.round(scaleCost * 1.05))
+                });
+            }
+
+            if (currentIdx !== -1 && currentIdx < baseWeaponOrder.length - 2) {
+                const skipWKey = baseWeaponOrder[currentIdx + 2];
+                const skipW = WEAPONS[skipWKey];
+                pool.push({
+                    type: 'weapon',
+                    weaponKey: skipWKey,
+                    iconType: skipWKey,
+                    title: skipW.name,
+                    rarity: 'gold',
+                    cost: Math.max(10, Math.round(scaleCost * 1.55))
+                });
+            }
+
+            // Sägewerk-Sammler-Katze freischalten
+            if (!state.collectorCat) {
+                pool.push({
+                    type: 'collector',
+                    iconType: 'collector',
+                    title: 'Sägewerk-Sammler',
+                    rarity: 'gold',
+                    cost: Math.max(6, Math.round(scaleCost * 0.85))
+                });
+            }
+
+            // Begleiter-Katze ("Cat +1")
+            if (state.companions.length < 8) {
+                pool.push({
+                    type: 'cat',
+                    iconType: 'cat',
+                    title: 'Cat +1',
+                    rarity: 'blue',
+                    cost: Math.max(4, Math.round(scaleCost * 0.7))
+                });
+            }
+
+            // Heilung wenn HP unter 85%
+            if (state.hp < state.maxHp * 0.85) {
+                pool.push({
+                    type: 'heal',
+                    iconType: 'heal',
+                    title: 'Heal +60% HP',
+                    rarity: 'gold',
+                    cost: Math.max(3, Math.round(scaleCost * 0.55))
+                });
+            }
+
+            // Schaden & Feuerrate
+            pool.push({
+                type: 'power',
+                iconType: 'power',
+                title: 'Firepower +40%',
+                rarity: 'gold',
+                cost: Math.max(5, Math.round(scaleCost * 0.9))
+            });
+
+            // Max HP
+            pool.push({
+                type: 'maxhp',
+                iconType: 'maxhp',
+                title: 'Max HP +45',
+                rarity: 'blue',
+                cost: Math.max(4, Math.round(scaleCost * 0.8))
+            });
+
+            // Speed & Magnet
+            pool.push({
+                type: 'speed',
+                iconType: 'speed',
+                title: 'Speed & Magnet',
+                rarity: 'blue',
+                cost: Math.max(4, Math.round(scaleCost * 0.75))
+            });
+
+            const shuffled = [...pool].sort(() => Math.random() - 0.5);
+            const selected = shuffled.slice(0, 3);
+
+            // Mindestens eine Karte an das aktuelle Holz anpassen, falls Holz knapp ist
+            const minCost = Math.min(...selected.map(c => c.cost));
+            if (state.wood < minCost && state.wood > 0) {
+                selected[selected.length - 1].cost = state.wood;
+            }
+
+            return selected;
+        }
+
+        function renderRewardCards() {
+            const container = document.getElementById('rewardCardsContainer');
+            container.innerHTML = '';
+
+            const choices = buildRewardChoices();
+            choices.forEach((choice, idx) => {
+                const canAfford = state.wood >= choice.cost;
+                const isEvo = choice.rarity === 'evo';
+                const isGold = choice.rarity === 'gold';
+
+                const cardWrapper = document.createElement('div');
+                cardWrapper.className = 'flex flex-col items-center gap-2.5 w-[31%] min-w-[104px] max-w-[168px] card-animate';
+                cardWrapper.style.animationDelay = `${idx * 0.06}s`;
+
+                const cardBg = isEvo
+                    ? 'bg-gradient-to-b from-[#e879f9] via-[#a855f7] to-[#6b21a8] shadow-[0_0_28px_rgba(232,121,249,0.75)]'
+                    : isGold
+                        ? 'bg-gradient-to-b from-[#fbbf24] via-[#f59e0b] to-[#d97706] shadow-[0_0_25px_rgba(251,191,36,0.55)]'
+                        : 'bg-gradient-to-b from-[#7dd3fc] via-[#38bdf8] to-[#0284c7] shadow-[0_0_20px_rgba(56,189,248,0.45)]';
+
+                const cardBtn = document.createElement('button');
+                cardBtn.type = 'button';
+                cardBtn.disabled = !canAfford;
+                cardBtn.className = `relative overflow-hidden w-full aspect-[3/4.2] rounded-2xl ${cardBg} cartoon-btn p-2.5 flex flex-col items-center justify-between ${(isGold || isEvo) ? 'shine-effect' : ''} ${canAfford ? 'cursor-pointer hover:scale-105' : 'opacity-65 cursor-not-allowed grayscale-[35%]'}`;
+
+                cardBtn.innerHTML = `
+                    <div class="w-full flex-1 flex items-center justify-center p-1 drop-shadow-[0_4px_0_rgba(30,24,21,0.75)]">
+                        ${getRewardSVG(choice.iconType)}
+                    </div>
+                    <div class="text-white font-black text-xs sm:text-base leading-tight text-center text-outline-sm pb-1">
+                        ${choice.title}
+                    </div>
+                `;
+
+                const priceBadge = document.createElement('div');
+                priceBadge.className = `flex items-center justify-center gap-1.5 bg-[#f3ead8] px-3.5 py-1 rounded-xl cartoon-box w-[88%] ${canAfford ? '' : 'opacity-75'}`;
+                priceBadge.innerHTML = `
+                    <svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 40 40">
+                        <g transform="rotate(-22 20 20)">
+                            <rect x="4" y="11" width="30" height="18" rx="6" fill="#9c6234" stroke="#1e1815" stroke-width="3"/>
+                            <ellipse cx="31" cy="20" rx="5.5" ry="8.5" fill="#e5b887" stroke="#1e1815" stroke-width="3"/>
+                        </g>
+                    </svg>
+                    <span class="text-base sm:text-lg font-black ${canAfford ? 'text-[#1e1815]' : 'text-[#dc2626]'}">${choice.cost}</span>
+                `;
+
+                if (canAfford) {
+                    cardBtn.addEventListener('click', () => selectReward(choice));
+                }
+
+                cardWrapper.appendChild(cardBtn);
+                cardWrapper.appendChild(priceBadge);
+                container.appendChild(cardWrapper);
+            });
+        }
+
+        function selectReward(choice) {
+            if (state.wood < choice.cost) return;
+            state.wood -= choice.cost;
+
+            const modal = document.getElementById('rewardModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            if (choice.type === 'weapon') {
+                state.weaponKey = choice.weaponKey;
+                state.ownedWeapons.add(choice.weaponKey);
+                const wObj = WEAPONS[choice.weaponKey];
+                updateHud();
+                showUnlockShowcase(
+                    wObj.name,
+                    getRewardSVG(choice.iconType),
+                    wObj.isEvolution ? 'WAFFEN-EVOLUTION FREIGESCHALTET!' : 'NEUE WAFFE FREIGESCHALTET!'
+                );
+            } else if (choice.type === 'collector') {
+                state.collectorCat = {
+                    x: state.player.x + 30,
+                    y: state.player.y + 24,
+                    walkCycle: 0,
+                    facing: 1
+                };
+                updateHud();
+                showUnlockShowcase('Sägewerk-Sammler', getRewardSVG('collector'), 'SAMMELT AUTOMATISCH HOLZ!');
+            } else if (choice.type === 'cat') {
+                const catColors = ['#fde68a', '#fed7aa', '#e5e7eb', '#d6d3d1', '#fbcfe8'];
+                const hatColors = ['#92400e', '#3b82f6', '#ef4444', '#10b981', '#8b5cf6'];
+                const idx = state.companions.length;
+                state.companions.push({
+                    x: state.player.x - 25,
+                    y: state.player.y + 20,
+                    furColor: catColors[idx % catColors.length],
+                    hatColor: hatColors[idx % hatColors.length],
+                    angle: 0,
+                    fireTimer: Math.random() * 0.3,
+                    recoil: 0,
+                    walkCycle: 0,
+                    facing: 1
+                });
+                updateHud();
+                sfx.playUnlock();
+                state.paused = false;
+            } else if (choice.type === 'power') {
+                state.damageMult *= 1.4;
+                state.fireRateMult *= 1.12;
+                updateHud();
+                sfx.playUnlock();
+                state.paused = false;
+            } else if (choice.type === 'speed') {
+                state.moveSpeed = Math.min(365, state.moveSpeed + 22);
+                state.magnetRange += 45;
+                updateHud();
+                sfx.playUnlock();
+                state.paused = false;
+            } else if (choice.type === 'heal') {
+                const healVal = Math.round(state.maxHp * 0.6);
+                state.hp = Math.min(state.maxHp, state.hp + healVal);
+                updateHud();
+                sfx.playHeal();
+                state.paused = false;
+            } else if (choice.type === 'maxhp') {
+                state.maxHp += 45;
+                state.hp = Math.min(state.maxHp, state.hp + 45);
+                updateHud();
+                sfx.playHeal();
+                state.paused = false;
+            }
+        }
+
+        function showUnlockShowcase(title, svgMarkup, subtitle) {
+            sfx.playUnlock();
+            const showcase = document.getElementById('unlockShowcase');
+            document.getElementById('unlockIconContainer').innerHTML = svgMarkup;
+            document.getElementById('unlockTitleText').textContent = title;
+            document.getElementById('unlockSubtitleText').textContent = subtitle;
+
+            showcase.classList.remove('hidden');
+            showcase.classList.add('flex');
+
+            const tid = setTimeout(() => {
+                showcase.classList.add('hidden');
+                showcase.classList.remove('flex');
+                state.paused = false;
+            }, 1300);
+            transitionTimers.push(tid);
+        }
+
+        document.getElementById('rerollRewardBtn').addEventListener('click', () => {
+            sfx.playLogPickup();
+            renderRewardCards();
+        });
+
+        document.getElementById('skipRewardBtn').addEventListener('click', () => {
+            const modal = document.getElementById('rewardModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            state.paused = false;
+        });
+
+        document.getElementById('startGameBtn').addEventListener('click', () => {
+            sfx.init();
+            document.getElementById('startScreenModal').classList.add('hidden');
+            state.started = true;
+            initWorld();
+        });
+
+        document.getElementById('tryAgainBtn').addEventListener('click', () => {
+            sfx.init();
+            state.started = true;
+            initWorld();
+        });
+
+        function updateHud() {
+            document.getElementById('woodCountText').textContent = state.wood;
+            document.getElementById('acornHudBadge').textContent = `🌰 ${metaState.acorns}`;
+            document.getElementById('levelText').textContent = `Lv.${state.level}`;
+            const pct = Math.min(100, (state.exp / Math.max(1, state.maxExp)) * 100);
+            document.getElementById('expBarFill').style.width = `${pct}%`;
+            document.getElementById('squadCountText').textContent = 1 + state.companions.length;
+
+            const collectorBadge = document.getElementById('collectorHudBadge');
+            collectorBadge.classList.toggle('hidden', !state.collectorCat);
+
+            const currentWeapon = WEAPONS[state.weaponKey] || WEAPONS.pistol;
+            document.getElementById('weaponNameHud').textContent = currentWeapon.name;
+
+            const hpPct = Math.max(0, Math.min(100, (state.hp / Math.max(1, state.maxHp)) * 100));
+            document.getElementById('hpBarFill').style.width = `${hpPct}%`;
+            document.getElementById('hpText').textContent = `❤️ ${Math.ceil(state.hp)} / ${state.maxHp} HP`;
+
+            const aliveTrees = state.trees.filter(t => t.alive).length;
+            const aliveMonsters = state.monsters.filter(m => m.alive).length;
+            document.getElementById('worldIndicatorText').textContent = `WORLD ${state.world}`;
+            document.getElementById('treesRemainingText').textContent = `🌲 ${aliveTrees}`;
+
+            const monsterEl = document.getElementById('monstersRemainingText');
+            const monsterDiv = document.getElementById('monstersHudDivider');
+            if (state.totalMonstersInWorld > 0 || aliveMonsters > 0) {
+                monsterEl.textContent = `👾 ${aliveMonsters}`;
+                monsterEl.classList.remove('hidden');
+                monsterDiv.classList.remove('hidden');
+            } else {
+                monsterEl.classList.add('hidden');
+                monsterDiv.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 9. CARTOON-RENDERER (Canvas 2D)
+        // ==========================================
+        function render() {
+            const w = state.width;
+            const h = state.height;
+            const biome = getCurrentBiome();
+
+            ctx.fillStyle = biome.cliffOuter;
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            const shakeX = (Math.random() - 0.5) * state.screenShake * 2;
+            const shakeY = (Math.random() - 0.5) * state.screenShake * 2;
+            ctx.translate(w / 2 - state.camera.x + shakeX, h / 2 - state.camera.y + shakeY);
+
+            // 1. Felsklippen-Plateau & Wiese
+            drawWorldTerrain(biome);
+
+            // 2. Grasbüschel & Steine
+            for (const g of state.grassTufts) {
+                drawGrassTuft(g.x, g.y, g.scale, biome);
+            }
+            for (const r of state.rocks) {
+                drawRock(r.x, r.y, r.scale);
+            }
+
+            // 3. Baumstümpfe & Lagerfeuer-Außenposten
+            for (const stump of state.stumps) {
+                drawTreeStump(stump);
+            }
+            drawCampfireOutpost();
+
+            // 4. Tiefe-Sortierung (Y-Sorting)
+            const renderables = [];
+
+            for (const tree of state.trees) {
+                if (tree.alive) {
+                    renderables.push({ type: 'tree', y: tree.y, data: tree });
+                }
+            }
+            for (const m of state.monsters) {
+                if (m.alive) {
+                    renderables.push({ type: 'monster', y: m.y, data: m });
+                }
+            }
+            for (const log of state.logs) {
+                renderables.push({ type: 'log', y: log.y, data: log });
+            }
+            for (const crys of state.expCrystals) {
+                renderables.push({ type: 'crystal', y: crys.y, data: crys });
+            }
+            renderables.push({ type: 'player', y: state.player.y, data: state.player });
+
+            for (const comp of state.companions) {
+                renderables.push({ type: 'companion', y: comp.y, data: comp });
+            }
+            if (state.collectorCat) {
+                renderables.push({ type: 'collector', y: state.collectorCat.y, data: state.collectorCat });
+            }
+
+            renderables.sort((a, b) => a.y - b.y);
+
+            for (const item of renderables) {
+                if (item.type === 'tree') {
+                    drawPineTree(item.data, biome);
+                } else if (item.type === 'monster') {
+                    drawMonster(item.data);
+                } else if (item.type === 'log') {
+                    drawGroundLog(item.data);
+                } else if (item.type === 'crystal') {
+                    drawExpCrystal(item.data);
+                } else if (item.type === 'player') {
+                    drawCatCharacter(item.data, true);
+                } else if (item.type === 'companion') {
+                    drawCatCharacter(item.data, false);
+                } else if (item.type === 'collector') {
+                    drawCollectorCat(item.data);
+                }
+            }
+
+            // 5. Aktive Sägeblätter um den Spieler (Skill 1)
+            if (state.skills[0].activeTimer > 0) {
+                drawOrbitingSaws();
+            }
+
+            // 6. Schockwellen-Ringe & Kettenblitze
+            for (const ring of state.shockwaveRings) {
+                const alpha = Math.max(0, ring.life / ring.maxLife);
+                ctx.save();
+                ctx.strokeStyle = `rgba(251, 146, 60, ${alpha})`;
+                ctx.lineWidth = 8 * alpha;
+                ctx.beginPath();
+                ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            for (const arc of state.lightningArcs) {
+                ctx.save();
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(arc.x1, arc.y1);
+                const midX = (arc.x1 + arc.x2) / 2 + (Math.random() - 0.5) * 24;
+                const midY = (arc.y1 + arc.y2) / 2 + (Math.random() - 0.5) * 24;
+                ctx.lineTo(midX, midY);
+                ctx.lineTo(arc.x2, arc.y2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 7. Wegweiser-Pfeil zu den letzten verbleibenden Zielen
+            drawRemainingTargetPointer();
+
+            // 8. Projektile
+            for (const b of state.bullets) {
+                drawBullet(b);
+            }
+
+            // 9. Partikel
+            for (const p of state.particles) {
+                ctx.fillStyle = p.color;
+                ctx.strokeStyle = '#1e1815';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // 10. Schwebende Schadenszahlen
+            for (const ft of state.floatingTexts) {
+                const alpha = Math.min(1, ft.life / Math.max(0.01, ft.maxLife) * 1.4);
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, alpha);
+                ctx.font = `900 ${Math.round(21 * ft.scale)}px Fredoka, Nunito, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 5;
+                ctx.strokeStyle = '#1e1815';
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            ctx.restore();
+
+            // 11. Virtuellen Joystick zeichnen
+            if (state.joystick.active) {
+                drawVirtualJoystick();
+            }
+        }
+
+        function drawWorldTerrain(biome) {
+            ctx.fillStyle = biome.cliffInner;
+            ctx.beginPath();
+            ctx.roundRect(-520, -1040, 1640, 1500, 60);
+            ctx.fill();
+
+            ctx.fillStyle = biome.ground;
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(-470, -980);
+            ctx.lineTo(1060, -980);
+            ctx.lineTo(1080, 380);
+            ctx.lineTo(520, 410);
+            ctx.lineTo(-120, 390);
+            ctx.lineTo(-480, 340);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(30, 24, 21, 0.16)';
+            ctx.beginPath();
+            ctx.moveTo(-480, 340);
+            ctx.lineTo(-120, 390);
+            ctx.lineTo(520, 410);
+            ctx.lineTo(1080, 380);
+            ctx.lineTo(1080, 420);
+            ctx.lineTo(520, 455);
+            ctx.lineTo(-120, 435);
+            ctx.lineTo(-480, 380);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawCampfireOutpost() {
+            const cf = state.campfire;
+            ctx.save();
+            ctx.translate(cf.x, cf.y);
+
+            // Warmer Heilungs-Kreis
+            const pulse = 1 + Math.sin(cf.flamePhase * 0.6) * 0.03;
+            ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
+            ctx.strokeStyle = 'rgba(251, 146, 60, 0.55)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([10, 8]);
+            ctx.beginPath();
+            ctx.arc(0, 0, cf.radius * pulse, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Steinkreis um das Feuer
+            ctx.fillStyle = '#78716c';
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 2.5;
+            for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.arc(Math.cos(a) * 20, Math.sin(a) * 14, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Holzscheite
+            ctx.fillStyle = '#7c2d12';
+            ctx.beginPath();
+            ctx.roundRect(-14, -4, 28, 8, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Animierte Flammen
+            const flicker = Math.sin(cf.flamePhase) * 4;
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(-11, 0);
+            ctx.quadraticCurveTo(-12, -22, 0 + flicker * 0.5, -30);
+            ctx.quadraticCurveTo(12, -22, 11, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.moveTo(-6, -1);
+            ctx.quadraticCurveTo(-6, -14, 0 - flicker * 0.4, -19);
+            ctx.quadraticCurveTo(6, -14, 6, -1);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawOrbitingSaws() {
+            const skill = state.skills[0];
+            const sawCount = 3;
+            const orbitR = 82;
+
+            for (let i = 0; i < sawCount; i++) {
+                const a = skill.sawAngle + (i * (Math.PI * 2 / sawCount));
+                const sx = state.player.x + Math.cos(a) * orbitR;
+                const sy = state.player.y - 10 + Math.sin(a) * orbitR;
+
+                ctx.save();
+                ctx.translate(sx, sy);
+                ctx.rotate(a * 3);
+
+                ctx.fillStyle = '#e2e8f0';
+                ctx.strokeStyle = '#1e1815';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                const teeth = 8;
+                for (let t = 0; t < teeth * 2; t++) {
+                    const r = t % 2 === 0 ? 18 : 11;
+                    const ta = (t / (teeth * 2)) * Math.PI * 2;
+                    if (t === 0) ctx.moveTo(Math.cos(ta) * r, Math.sin(ta) * r);
+                    else ctx.lineTo(Math.cos(ta) * r, Math.sin(ta) * r);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        function drawGrassTuft(x, y, s, biome) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            ctx.strokeStyle = biome.grass;
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-6, 0); ctx.lineTo(-9, -9);
+            ctx.moveTo(0, 0); ctx.lineTo(0, -12);
+            ctx.moveTo(6, 0); ctx.lineTo(9, -8);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawRock(x, y, s) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            ctx.fillStyle = '#9ca3af';
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(-18, 8);
+            ctx.quadraticCurveTo(-20, -12, 0, -14);
+            ctx.quadraticCurveTo(20, -12, 18, 8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#d1d5db';
+            ctx.beginPath();
+            ctx.ellipse(-5, -6, 6, 3, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawTreeStump(stump) {
+            ctx.save();
+            ctx.translate(stump.x, stump.y);
+            ctx.scale(stump.scale, stump.scale);
+
+            ctx.fillStyle = '#754e34';
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(-10, -6, 20, 12, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#e5b887';
+            ctx.beginPath();
+            ctx.ellipse(0, -6, 10, 4.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawRemainingTargetPointer() {
+            const aliveTargets = [
+                ...state.monsters.filter(m => m.alive).map(m => ({ x: m.x, y: m.y, isMonster: true })),
+                ...state.trees.filter(t => t.alive).map(t => ({ x: t.x, y: t.y, isMonster: false }))
+            ];
+            if (aliveTargets.length === 0 || aliveTargets.length > 4) return;
+
+            let nearest = null;
+            let bestDist = Infinity;
+            for (const t of aliveTargets) {
+                const d = Math.hypot(t.x - state.player.x, t.y - state.player.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    nearest = t;
+                }
+            }
+
+            if (!nearest || bestDist < 120) return;
+
+            const angle = Math.atan2(nearest.y - state.player.y, nearest.x - state.player.x);
+            const orbitRadius = 68;
+            const px = state.player.x + Math.cos(angle) * orbitRadius;
+            const py = state.player.y - 10 + Math.sin(angle) * orbitRadius;
+
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(angle);
+
+            ctx.fillStyle = nearest.isMonster ? '#f87171' : '#fde047';
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(14, 0);
+            ctx.lineTo(-6, -9);
+            ctx.lineTo(-2, 0);
+            ctx.lineTo(-6, 9);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawPineTree(tree, biome) {
+            ctx.save();
+            ctx.translate(tree.x + tree.shakeX, tree.y);
+            ctx.scale(tree.scale, tree.scale);
+
+            // Bodenschatten
+            ctx.fillStyle = 'rgba(30, 24, 21, 0.24)';
+            ctx.beginPath();
+            ctx.ellipse(0, 6, 26, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Baumstamm
+            ctx.fillStyle = biome.trunk;
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.roundRect(-8, -14, 16, 20, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            // Spezielle Farbgebung für Gold-, Kristall- und Explosiv-Pilz-Bäume
+            if (tree.treeType === 'explosive') {
+                // Explosiver Riesenpilz-Baum
+                ctx.fillStyle = tree.hitFlash > 0.3 ? '#ffffff' : '#dc2626';
+                ctx.strokeStyle = '#1e1815';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(0, -24, 34, Math.PI, 0);
+                ctx.quadraticCurveTo(36, -12, 0, -12);
+                ctx.quadraticCurveTo(-36, -12, -34, -24);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Gelbe Warnpunkte auf dem Pilzhut
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(-14, -30, 5.5, 0, Math.PI * 2);
+                ctx.arc(12, -32, 6, 0, Math.PI * 2);
+                ctx.arc(0, -45, 5, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const layerColors = tree.treeType === 'gold'
+                    ? ['#d97706', '#f59e0b', '#fde047']
+                    : tree.treeType === 'crystal'
+                        ? ['#0284c7', '#38bdf8', '#bae6fd']
+                        : biome.treeLayers;
+
+                const layers = [
+                    { yBase: -10, width: 34, height: 34, color: layerColors[0] },
+                    { yBase: -32, width: 28, height: 32, color: layerColors[1] },
+                    { yBase: -52, width: 21, height: 28, color: layerColors[2] }
+                ];
+
+                for (const layer of layers) {
+                    ctx.fillStyle = tree.hitFlash > 0.3 ? '#ffffff' : layer.color;
+                    ctx.strokeStyle = '#1e1815';
+                    ctx.lineWidth = 3.8;
+                    ctx.lineJoin = 'round';
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, layer.yBase - layer.height);
+                    ctx.quadraticCurveTo(layer.width * 0.65, layer.yBase - layer.height * 0.3, layer.width, layer.yBase);
+                    ctx.quadraticCurveTo(0, layer.yBase + 7, -layer.width, layer.yBase);
+                    ctx.quadraticCurveTo(-layer.width * 0.65, layer.yBase - layer.height * 0.3, 0, layer.yBase - layer.height);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            }
+
+            // HP-Leiste anzeigen, sobald der Baum beschädigt ist
+            if (tree.hp < tree.maxHp) {
+                const barW = 42;
+                const barH = 6;
+                const pct = Math.max(0, tree.hp / Math.max(1, tree.maxHp));
+                ctx.fillStyle = '#1e1815';
+                ctx.fillRect(-barW / 2 - 1.5, -92, barW + 3, barH + 3);
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(-barW / 2, -90.5, barW, barH);
+                ctx.fillStyle = '#4ade80';
+                ctx.fillRect(-barW / 2, -90.5, barW * pct, barH);
+            }
+
+            ctx.restore();
+        }
+
+        function drawGroundLog(log) {
+            ctx.save();
+            ctx.translate(log.x, log.y - log.z);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.beginPath();
+            ctx.ellipse(0, log.z + 4, 11, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.rotate(-0.35);
+            ctx.fillStyle = '#9c6234';
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(-12, -6, 24, 12, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#e5b887';
+            ctx.beginPath();
+            ctx.ellipse(10, 0, 4, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawExpCrystal(crys) {
+            ctx.save();
+            ctx.translate(crys.x, crys.y - crys.z);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.beginPath();
+            ctx.ellipse(0, crys.z + 3, 8, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#4ade80';
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(0, -10);
+            ctx.lineTo(8, 0);
+            ctx.lineTo(0, 10);
+            ctx.lineTo(-8, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#bbf7d0';
+            ctx.beginPath();
+            ctx.arc(-2, -3, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawMonster(m) {
+            ctx.save();
+            ctx.translate(m.x, m.y);
+            ctx.scale(m.scale, m.scale);
+
+            const hopY = Math.abs(Math.sin(m.hopPhase)) * (m.type === 'slime' ? 8 : 4);
+
+            // Boss-Aura am Boden
+            if (m.isBoss) {
+                ctx.strokeStyle = 'rgba(236, 72, 153, 0.7)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.ellipse(0, 6, 36, 14, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Bodenschatten
+            ctx.fillStyle = 'rgba(30, 24, 21, 0.3)';
+            ctx.beginPath();
+            ctx.ellipse(0, 6, m.isBoss ? 30 : m.type === 'golem' ? 28 : 19, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(0, -hopY);
+
+            if (m.type === 'slime') {
+                ctx.fillStyle = m.hitFlash > 0.3 ? '#ffffff' : '#8b5cf6';
+                ctx.strokeStyle = '#1e1815';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(-20, 4);
+                ctx.quadraticCurveTo(-22, -24, 0, -26);
+                ctx.quadraticCurveTo(22, -24, 20, 4);
+                ctx.quadraticCurveTo(0, 8, -20, 4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                const ex = m.facing * 3;
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(-6 + ex, -10, 3.2, 0, Math.PI * 2);
+                ctx.arc(6 + ex, -10, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#1e1815';
+                ctx.beginPath();
+                ctx.arc(-6 + ex, -10, 1.5, 0, Math.PI * 2);
+                ctx.arc(6 + ex, -10, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (m.type === 'goblin') {
+                ctx.fillStyle = m.hitFlash > 0.3 ? '#ffffff' : '#65a30d';
+                ctx.strokeStyle = '#1e1815';
+                ctx.lineWidth = 3.2;
+
+                ctx.beginPath();
+                ctx.roundRect(-14, -28, 28, 30, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(-14, -20);
+                ctx.lineTo(-24, -24);
+                ctx.lineTo(-14, -13);
+                ctx.moveTo(14, -20);
+                ctx.lineTo(24, -24);
+                ctx.lineTo(14, -13);
+                ctx.fill();
+                ctx.stroke();
+
+                const ex = m.facing * 3;
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(-5 + ex, -17, 2.8, 0, Math.PI * 2);
+                ctx.arc(5 + ex, -17, 2.8, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (m.type === 'shadowwolf') {
+                // Schattenwolf Mini-Boss
+                ctx.fillStyle = m.hitFlash > 0.3 ? '#ffffff' : '#312e81';
+                ctx.strokeStyle = '#1e1815';
+                ctx.lineWidth = 3.8;
+                ctx.beginPath();
+                ctx.roundRect(-22, -32, 44, 34, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                // Wolfsohren
+                ctx.beginPath();
+                ctx.moveTo(-18, -30); ctx.lineTo(-22, -48); ctx.lineTo(-8, -32);
+                ctx.moveTo(18, -30); ctx.lineTo(22, -48); ctx.lineTo(8, -32);
+                ctx.fill();
+                ctx.stroke();
+
+                const ex = m.facing * 4;
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.arc(-8 + ex, -19, 3.8, 0, Math.PI * 2);
+                ctx.arc(8 + ex, -19, 3.8, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Steingolem & Wut-Golem
+                ctx.fillStyle = m.hitFlash > 0.3 ? '#ffffff' : (m.type === 'ragegolem' ? '#57534e' : '#78716c');
+                ctx.strokeStyle = '#1e1815';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.roundRect(-24, -44, 48, 46, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = m.type === 'ragegolem' ? '#dc2626' : '#4d7c0f';
+                ctx.beginPath();
+                ctx.roundRect(-20, -47, 40, 10, 5);
+                ctx.fill();
+                ctx.stroke();
+
+                const ex = m.facing * 4;
+                ctx.fillStyle = m.type === 'ragegolem' ? '#fde047' : '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(-9 + ex, -26, 4.5, 0, Math.PI * 2);
+                ctx.arc(9 + ex, -26, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            ctx.restore();
+
+            // HP-Balken über dem Monster
+            const barW = m.isBoss ? 64 : m.type === 'golem' ? 54 : 38;
+            const barH = 6;
+            const barY = m.isBoss ? -60 : m.type === 'golem' ? -58 : -38;
+            const pct = Math.max(0, m.hp / Math.max(1, m.maxHp));
+            ctx.fillStyle = '#1e1815';
+            ctx.fillRect(-barW / 2 - 1.5, barY - 1.5, barW + 3, barH + 3);
+            ctx.fillStyle = '#451a1a';
+            ctx.fillRect(-barW / 2, barY, barW, barH);
+            ctx.fillStyle = m.isBoss ? '#ec4899' : '#ef4444';
+            ctx.fillRect(-barW / 2, barY, barW * pct, barH);
+
+            ctx.restore();
+        }
+
+        function drawCollectorCat(cat) {
+            ctx.save();
+            ctx.translate(cat.x, cat.y);
+            ctx.scale(0.88, 0.88);
+
+            const bobY = Math.abs(Math.sin(cat.walkCycle)) * 4;
+
+            ctx.fillStyle = 'rgba(30, 24, 21, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(0, 6, 16, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(0, -bobY);
+
+            ctx.fillStyle = '#fb923c';
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(-12, -17, 24, 20, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-13, -17);
+            ctx.lineTo(-14, -32);
+            ctx.lineTo(-5, -25);
+            ctx.quadraticCurveTo(0, -27, 5, -25);
+            ctx.lineTo(14, -32);
+            ctx.lineTo(13, -17);
+            ctx.quadraticCurveTo(15, -8, 0, -8);
+            ctx.quadraticCurveTo(-15, -8, -13, -17);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Rotes Stirnband
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-13, -24, 26, 4.5);
+            ctx.strokeRect(-13, -24, 26, 4.5);
+
+            const lookX = cat.facing * 2.5;
+            ctx.fillStyle = '#1e1815';
+            ctx.beginPath();
+            ctx.arc(-4.5 + lookX, -16, 2, 0, Math.PI * 2);
+            ctx.arc(4.5 + lookX, -16, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+            ctx.restore();
+        }
+
+        function drawCatCharacter(cat, isPlayer) {
+            ctx.save();
+            ctx.translate(cat.x, cat.y);
+
+            if (isPlayer && state.invulnTimer > 0 && Math.floor(state.invulnTimer * 18) % 2 === 0) {
+                ctx.globalAlpha = 0.45;
+            }
+
+            // Kampfrausch-Aura um den Spieler
+            if (isPlayer && state.frenzyTimer > 0) {
+                ctx.strokeStyle = 'rgba(249, 115, 22, 0.75)';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.ellipse(0, 6, 25, 11, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            const bobY = Math.abs(Math.sin(cat.walkCycle)) * 4;
+            const furColor = isPlayer ? '#fde047' : (cat.furColor || '#fde68a');
+            const hatColor = isPlayer ? '#b45309' : (cat.hatColor || '#92400e');
+
+            ctx.fillStyle = 'rgba(30, 24, 21, 0.28)';
+            ctx.beginPath();
+            ctx.ellipse(0, 6, 18, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Holzstapel auf dem Rücken der Spieler-Katze
+            if (isPlayer && state.wood > 0) {
+                const visibleLogs = Math.min(10, Math.ceil(state.wood / 2));
+                const backX = -cat.facing * 15;
+                for (let i = 0; i < visibleLogs; i++) {
+                    const ly = -12 - i * 6.5 - bobY * 0.6;
+                    ctx.fillStyle = '#9c6234';
+                    ctx.strokeStyle = '#1e1815';
+                    ctx.lineWidth = 2.8;
+                    ctx.beginPath();
+                    ctx.roundRect(backX - 10, ly - 4, 20, 7.5, 3);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#e5b887';
+                    ctx.beginPath();
+                    ctx.arc(backX + (cat.facing > 0 ? -8 : 8), ly, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            }
+
+            ctx.save();
+            ctx.translate(0, -bobY);
+
+            // Schwanz
+            const tailSwing = Math.sin(performance.now() * 0.008) * 0.25;
+            ctx.save();
+            ctx.translate(-cat.facing * 11, -6);
+            ctx.rotate(tailSwing);
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(-cat.facing * 12, -8, -cat.facing * 10, -18);
+            ctx.stroke();
+            ctx.strokeStyle = furColor;
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+            ctx.restore();
+
+            // Füßchen
+            const legOffset = Math.sin(cat.walkCycle) * 4;
+            ctx.fillStyle = furColor;
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(-6, 3 + legOffset * 0.5, 5, 0, Math.PI * 2);
+            ctx.arc(6, 3 - legOffset * 0.5, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Körper
+            ctx.fillStyle = furColor;
+            ctx.beginPath();
+            ctx.roundRect(-13, -18, 26, 22, 11);
+            ctx.fill();
+            ctx.stroke();
+
+            // Kopf
+            ctx.beginPath();
+            ctx.moveTo(-14, -18);
+            ctx.lineTo(-15, -34);
+            ctx.lineTo(-5, -26);
+            ctx.quadraticCurveTo(0, -28, 5, -26);
+            ctx.lineTo(15, -34);
+            ctx.lineTo(14, -18);
+            ctx.quadraticCurveTo(16, -9, 0, -9);
+            ctx.quadraticCurveTo(-16, -9, -14, -18);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Ohren-Mütze
+            ctx.fillStyle = hatColor;
+            ctx.beginPath();
+            ctx.arc(-11, -30, 5, 0, Math.PI * 2);
+            ctx.arc(11, -30, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Gesicht
+            const lookX = cat.facing * 2.5;
+            ctx.fillStyle = '#1e1815';
+            ctx.beginPath();
+            ctx.arc(-5 + lookX, -18, 2.2, 0, Math.PI * 2);
+            ctx.arc(5 + lookX, -18, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-2.5 + lookX, -14);
+            ctx.quadraticCurveTo(lookX, -12, 2.5 + lookX, -14);
+            ctx.stroke();
+
+            // Waffe
+            drawEquippedWeapon(cat, isPlayer);
+
+            ctx.restore();
+            ctx.restore();
+        }
+
+        function drawEquippedWeapon(cat, isPlayer) {
+            ctx.save();
+            ctx.translate(0, -10);
+            ctx.rotate(cat.angle);
+
+            if (Math.cos(cat.angle) < 0) {
+                ctx.scale(1, -1);
+            }
+
+            ctx.translate(-cat.recoil, 0);
+
+            const wKey = state.weaponKey;
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+
+            if (wKey === 'pistol') {
+                ctx.fillStyle = '#64748b';
+                ctx.beginPath();
+                ctx.roundRect(6, -5, 16, 9, 3);
+                ctx.fill();
+                ctx.stroke();
+            } else if (wKey === 'laser') {
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.roundRect(6, -6, 20, 11, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(10, -9, 8, 4);
+            } else if (wKey === 'assault') {
+                ctx.fillStyle = '#cbd5e1';
+                ctx.beginPath();
+                ctx.roundRect(2, -6, 22, 9, 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.roundRect(22, -5, 10, 7, 2);
+                ctx.fill();
+                ctx.stroke();
+            } else if (wKey === 'triple') {
+                ctx.fillStyle = '#8b5cf6';
+                ctx.beginPath();
+                ctx.roundRect(4, -7, 24, 13, 4);
+                ctx.fill();
+                ctx.stroke();
+            } else if (wKey === 'gatling') {
+                ctx.fillStyle = '#3b82f6';
+                ctx.beginPath();
+                ctx.roundRect(2, -8, 14, 15, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(16, -7, 20, 4);
+                ctx.strokeRect(16, -7, 20, 4);
+                ctx.fillRect(16, -1, 22, 4);
+                ctx.strokeRect(16, -1, 22, 4);
+                ctx.fillRect(16, 4, 20, 4);
+                ctx.strokeRect(16, 4, 20, 4);
+            } else if (wKey === 'plasma') {
+                ctx.fillStyle = '#c026d3';
+                ctx.beginPath();
+                ctx.roundRect(2, -9, 30, 17, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(18, 0, 4, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (wKey === 'chainlightning') {
+                ctx.fillStyle = '#0891b2';
+                ctx.beginPath();
+                ctx.roundRect(2, -9, 34, 17, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#22d3ee';
+                ctx.beginPath();
+                ctx.arc(34, 0, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = '#ea580c';
+                ctx.beginPath();
+                ctx.roundRect(2, -9, 32, 16, 5);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            if (cat.recoil > 4.5 && isPlayer) {
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(38, 0, 8 + Math.random() * 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawBullet(b) {
+            ctx.save();
+            ctx.translate(b.x, b.y);
+            const angle = Math.atan2(b.vy, b.vx);
+            ctx.rotate(angle);
+
+            ctx.fillStyle = b.color;
+            ctx.strokeStyle = '#1e1815';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(-b.radius * 1.4, -b.radius * 0.75, b.radius * 2.8, b.radius * 1.5, b.radius * 0.75);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawVirtualJoystick() {
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(state.joystick.originX, state.joystick.originY, 54, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            ctx.beginPath();
+            ctx.arc(state.joystick.currX, state.joystick.currY, 24, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 10. HAUPTSCHLEIFE (GAME LOOP)
+        // ==========================================
+        function gameLoop(now) {
+            const dt = Math.min(0.05, Math.max(0.001, (now - state.lastTime) / 1000));
+            state.lastTime = now;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            loadMetaProgress();
+            renderMetaUpgrades();
+            setupWorld(1);
+            state.lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
