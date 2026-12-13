@@ -93,7 +93,6 @@
             box-shadow: inset 0 0 65px 24px rgba(220, 38, 38, 0.8);
             animation: dangerPulse 0.38s ease-out forwards;
         }
-        /* Erlaubt vertikales Scrollen nur innerhalb von Upgrade-Containern bei kleinen Displays */
         .scrollable-y {
             touch-action: pan-y;
             overflow-y: auto;
@@ -108,7 +107,7 @@
     <!-- Roter Schadens-Bildschirmrand bei Treffer -->
     <div id="damageOverlay" class="fixed inset-0 z-30 pointer-events-none hidden"></div>
 
-    <!-- Top HUD (EXP Leiste, Level, HP-Leiste, Holz-Zähler, Sound) -->
+    <!-- Top HUD -->
     <div id="topHud" class="fixed top-0 left-0 right-0 z-20 pointer-events-none px-3 pt-3 sm:px-6 sm:pt-4 flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-2">
             <!-- EXP Bar & Level -->
@@ -117,6 +116,7 @@
                     <div class="flex items-center gap-2">
                         <span class="text-xs sm:text-sm font-black tracking-wider text-white text-outline-sm">EXP</span>
                         <span id="acornHudBadge" class="text-xs sm:text-sm font-black text-[#fde047] text-outline-sm">🌰 0</span>
+                        <span id="saveStatusBadge" class="text-[11px] font-extrabold text-[#86efac] text-outline-sm">💾 Aktiv</span>
                     </div>
                     <span id="levelText" class="text-sm sm:text-base font-black text-[#fde047] text-outline-sm">Lv.1</span>
                 </div>
@@ -146,7 +146,6 @@
                     <span id="woodCountText" class="text-lg sm:text-2xl font-black text-[#1e1815] leading-none">12</span>
                 </div>
 
-                <!-- Sound Toggle Button oben rechts -->
                 <button id="muteBtn" type="button" class="pointer-events-auto w-11 h-11 rounded-2xl bg-[#f59e0b] hover:bg-[#fbbf24] text-white flex items-center justify-center cartoon-btn text-xl flex-shrink-0" title="Sound an/aus">
                     🔊
                 </button>
@@ -163,7 +162,7 @@
             </div>
         </div>
 
-        <!-- Unterzeile: Welt-Anzeige, Verbleibende Bäume & Monster, Trupp-Info -->
+        <!-- Unterzeile -->
         <div class="flex flex-wrap items-center justify-between gap-1.5 px-0.5 text-xs sm:text-sm font-extrabold text-white/95">
             <div class="bg-black/60 px-3 py-1 rounded-full border-2 border-[#1e1815] flex items-center gap-2 shadow-sm">
                 <span id="worldIndicatorText" class="text-[#fde047] tracking-wide">WORLD 1</span>
@@ -180,7 +179,7 @@
             </div>
         </div>
 
-        <!-- Mini-Boss HP-Leiste (erscheint wenn ein Mini-Boss aktiv ist) -->
+        <!-- Mini-Boss HP-Leiste -->
         <div id="bossHudBar" class="hidden w-full max-w-md mx-auto mt-1 bg-[#1e1815]/90 p-2 rounded-2xl border-2 border-[#f59e0b] shadow-lg card-animate">
             <div class="flex items-center justify-between text-xs sm:text-sm font-black px-1 mb-1">
                 <span id="bossNameText" class="text-[#fbbf24] text-outline-sm">👹 WUT-GOLEM (MINI-BOSS)</span>
@@ -192,21 +191,21 @@
         </div>
     </div>
 
-    <!-- Kampfrausch-Aktiv-Anzeige (wenn am Lagerfeuer aktiviert) -->
+    <!-- Kampfrausch-Aktiv-Anzeige -->
     <div id="frenzyActiveBadge" class="fixed top-36 left-3 z-20 pointer-events-none hidden">
         <div class="px-3 py-1 rounded-full bg-gradient-to-r from-[#f97316] to-[#dc2626] border-2 border-[#1e1815] text-white font-black text-xs sm:text-sm text-outline-sm shadow-md">
             🔥 KAMPFRAUSCH: <span id="frenzyTimerText">12.0s</span>
         </div>
     </div>
 
-    <!-- Warnbanner für Monster oder Mini-Boss -->
+    <!-- Warnbanner -->
     <div id="monsterWarningBanner" class="fixed top-32 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden">
         <div id="monsterWarningText" class="px-5 py-2 rounded-2xl bg-gradient-to-b from-[#ef4444] to-[#991b1b] cartoon-box text-white font-black text-base sm:text-xl text-outline tracking-wider whitespace-nowrap card-animate shadow-[0_0_25px_rgba(239,68,68,0.85)]">
             ⚠️ MONSTERS INCOMING!
         </div>
     </div>
 
-    <!-- Lagerfeuer-Kontext-Button (erscheint wenn Katze im warmen Lichtkreis steht) -->
+    <!-- Lagerfeuer-Kontext-Button -->
     <div id="campfirePrompt" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-25 hidden">
         <button id="campfireBoostBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-gradient-to-b from-[#fb923c] to-[#ea580c] hover:brightness-110 text-white font-black text-sm sm:text-base cartoon-btn text-outline-sm flex items-center gap-2 whitespace-nowrap card-animate">
             <span>🔥 Kampfrausch-Boost</span>
@@ -214,9 +213,8 @@
         </button>
     </div>
 
-    <!-- Aktive Fähigkeiten (Skills auf Abklingzeit) unten rechts -->
+    <!-- Aktive Fähigkeiten -->
     <div id="skillsBar" class="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-20 flex items-center gap-2.5 sm:gap-3">
-        <!-- Skill 1: Sägeblatt-Sturm -->
         <button id="skillBtn0" type="button" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-[#38bdf8] to-[#0284c7] text-white cartoon-btn flex flex-col items-center justify-center overflow-hidden" title="Sägeblatt-Sturm [1]">
             <span class="text-2xl sm:text-3xl leading-none">🪚</span>
             <span class="text-[10px] font-black text-outline-sm mt-0.5">SÄGEN</span>
@@ -224,7 +222,6 @@
             <div id="skillCdOverlay0" class="hidden absolute inset-0 bg-black/75 flex items-center justify-center text-white font-black text-sm sm:text-base text-outline-sm">14s</div>
         </button>
 
-        <!-- Skill 2: Schockwelle -->
         <button id="skillBtn1" type="button" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-[#f97316] to-[#c2410c] text-white cartoon-btn flex flex-col items-center justify-center overflow-hidden" title="Schockwelle [2]">
             <span class="text-2xl sm:text-3xl leading-none">💥</span>
             <span class="text-[10px] font-black text-outline-sm mt-0.5">WELLE</span>
@@ -232,7 +229,6 @@
             <div id="skillCdOverlay1" class="hidden absolute inset-0 bg-black/75 flex items-center justify-center text-white font-black text-sm sm:text-base text-outline-sm">11s</div>
         </button>
 
-        <!-- Skill 3: Holz-Magnet-Puls -->
         <button id="skillBtn2" type="button" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-[#a855f7] to-[#6b21a8] text-white cartoon-btn flex flex-col items-center justify-center overflow-hidden" title="Holz-Magnet-Puls [3]">
             <span class="text-2xl sm:text-3xl leading-none">🧲</span>
             <span class="text-[10px] font-black text-outline-sm mt-0.5">MAGNET</span>
@@ -241,7 +237,7 @@
         </button>
     </div>
 
-    <!-- Steuerungs-Hinweis unten links -->
+    <!-- Steuerungs-Hinweis -->
     <div id="tutorialHint" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-10 pointer-events-none bg-black/65 text-white px-4 py-2 rounded-full border-2 border-[#1e1815] text-xs sm:text-sm font-bold whitespace-nowrap float-anim">
         🕹️ Ziehen zum Bewegen • Auto-Feuer & Skills unten rechts
     </div>
@@ -265,7 +261,7 @@
         </div>
     </div>
 
-    <!-- STARTBILDSCHIRM & PERMANENT-UPGRADES (Goldene Eicheln) -->
+    <!-- STARTBILDSCHIRM & PERMANENT-UPGRADES -->
     <div id="startScreenModal" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-[3px] p-4">
         <div class="w-full max-w-md max-h-[92dvh] scrollable-y rounded-3xl bg-gradient-to-b from-[#4a3b30] to-[#261e18] p-5 sm:p-6 cartoon-box flex flex-col items-center text-center card-animate">
             <div class="flex items-center justify-between w-full mb-1">
@@ -285,6 +281,11 @@
             <p class="text-xs sm:text-sm font-bold text-white/80 mt-1">
                 Rode endlose Wälder, besiege Monster & Mini-Bosse, schalte Waffen-Evolutionen frei!
             </p>
+            <p id="storageWarningBanner" class="hidden w-full mt-2 text-xs font-extrabold text-[#fef08a] bg-[#991b1b]/85 px-3 py-2 rounded-xl border-2 border-[#1e1815]">
+                ⚠️ Lokaler Speicher blockiert – Fortschritt geht nach Schließen verloren.
+            </p>
+            <p id="savedRunInfo" class="hidden w-full mt-2 text-xs font-extrabold text-[#86efac] bg-black/45 px-3 py-1.5 rounded-xl border border-[#1e1815]">
+            </p>
 
             <!-- Permanent-Upgrades Panel -->
             <div class="w-full mt-4 bg-black/45 rounded-2xl p-3.5 border-2 border-[#1e1815] text-left">
@@ -292,18 +293,21 @@
                     <span class="text-xs sm:text-sm font-black text-[#fde047] text-outline-sm">🌰 PERMANENT-UPGRADES</span>
                     <span class="text-[11px] font-bold text-white/70">Bleibt dauerhaft erhalten</span>
                 </div>
-                <div id="startMetaUpgradesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <!-- Wird dynamisch gerendert -->
-                </div>
+                <div id="startMetaUpgradesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             </div>
 
-            <button id="startGameBtn" type="button" class="mt-5 w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#22c55e] to-[#15803d] hover:brightness-110 text-white font-black text-xl tracking-wide cartoon-btn text-outline-sm">
-                ▶️ ABENTEUER STARTEN
-            </button>
+            <div class="mt-5 w-full flex flex-col gap-2.5">
+                <button id="continueRunBtn" type="button" class="hidden w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#38bdf8] to-[#0284c7] hover:brightness-110 text-white font-black text-lg tracking-wide cartoon-btn text-outline-sm">
+                    ▶️ RUN FORTSETZEN
+                </button>
+                <button id="startGameBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#22c55e] to-[#15803d] hover:brightness-110 text-white font-black text-xl tracking-wide cartoon-btn text-outline-sm">
+                    🚀 NEUES ABENTEUER
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- GAME OVER Modal + Permanent-Upgrades -->
+    <!-- GAME OVER Modal -->
     <div id="gameOverModal" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-black/80 backdrop-blur-[3px] p-4">
         <div class="w-full max-w-md max-h-[92dvh] scrollable-y rounded-3xl bg-gradient-to-b from-[#3d3128] to-[#261e18] p-5 sm:p-6 cartoon-box flex flex-col items-center text-center card-animate">
             <div class="flex items-center justify-between w-full">
@@ -319,7 +323,6 @@
                 GAME OVER
             </h2>
 
-            <!-- Statistik-Box -->
             <div class="w-full mt-3 bg-black/45 rounded-2xl p-3.5 border-2 border-[#1e1815] grid grid-cols-2 gap-2 text-xs sm:text-sm font-extrabold text-white">
                 <div class="flex justify-between items-center bg-black/30 px-2.5 py-1.5 rounded-xl">
                     <span class="text-white/75">🌍 Welt:</span>
@@ -339,12 +342,9 @@
                 </div>
             </div>
 
-            <!-- Permanent-Upgrades auch direkt im Game-Over-Screen nutzbar -->
             <div class="w-full mt-3 bg-black/45 rounded-2xl p-3 border-2 border-[#1e1815] text-left">
                 <div class="text-xs font-black text-[#fde047] text-outline-sm mb-2">🌰 PERMANENT-UPGRADES VERBESSERN</div>
-                <div id="goMetaUpgradesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <!-- Wird dynamisch gerendert -->
-                </div>
+                <div id="goMetaUpgradesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             </div>
 
             <button id="tryAgainBtn" type="button" class="mt-4 w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#22c55e] to-[#15803d] hover:brightness-110 text-white font-black text-xl tracking-wide cartoon-btn text-outline-sm">
@@ -373,12 +373,8 @@
             PICK A REWARD
         </h2>
 
-        <!-- Karten-Container -->
-        <div id="rewardCardsContainer" class="flex flex-wrap sm:flex-nowrap items-stretch justify-center gap-3 sm:gap-5 w-full max-w-2xl">
-            <!-- Karten werden dynamisch via JS erzeugt -->
-        </div>
+        <div id="rewardCardsContainer" class="flex flex-wrap sm:flex-nowrap items-stretch justify-center gap-3 sm:gap-5 w-full max-w-2xl"></div>
 
-        <!-- Neu würfeln & Weiter Button (verhindert jeglichen Soft-Lock) -->
         <div class="mt-6 flex items-center gap-3">
             <button id="rerollRewardBtn" type="button" class="px-5 py-2.5 rounded-2xl bg-[#f59e0b] hover:bg-[#fbbf24] text-white font-black text-sm sm:text-base cartoon-btn text-outline-sm">
                 🎲 Neu würfeln (Gratis)
@@ -391,7 +387,7 @@
 
     <script>
         // ==========================================
-        // 1. WEB AUDIO SOUND-EFFEKTE (Offline Synthesizer)
+        // 1. WEB AUDIO SOUND-EFFEKTE
         // ==========================================
         class SoundFX {
             constructor() {
@@ -639,9 +635,10 @@
         const sfx = new SoundFX();
 
         // ==========================================
-        // 2. META-PROGRESSION (Goldene Eicheln in localStorage)
+        // 2. SPEICHER-SYSTEM (Meta + Aktueller Run)
         // ==========================================
         const META_STORAGE_KEY = 'idle_cat_gunner_meta_v1';
+        const RUN_STORAGE_KEY = 'idle_cat_gunner_run_v1';
 
         const META_CONFIG = [
             { id: 'hp', name: 'Start-HP +30', icon: '❤️', baseCost: 3, stepCost: 3, maxLvl: 10 },
@@ -652,12 +649,42 @@
 
         const metaState = {
             acorns: 0,
-            upgrades: { hp: 0, dmg: 0, magnet: 0, wood: 0 }
+            upgrades: { hp: 0, dmg: 0, magnet: 0, wood: 0 },
+            storageAvailable: true
         };
 
-        function loadMetaProgress() {
+        function isLocalStorageAvailable() {
             try {
-                const raw = localStorage.getItem(META_STORAGE_KEY);
+                const testKey = '__icg_storage_test__';
+                window.localStorage.setItem(testKey, '1');
+                window.localStorage.removeItem(testKey);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function updateStorageBadge() {
+            const warnBanner = document.getElementById('storageWarningBanner');
+            const statusBadge = document.getElementById('saveStatusBadge');
+            if (!metaState.storageAvailable) {
+                warnBanner.classList.remove('hidden');
+                statusBadge.textContent = '⚠️ Kein Speicher';
+                statusBadge.className = 'text-[11px] font-extrabold text-[#fca5a5] text-outline-sm';
+            } else {
+                warnBanner.classList.add('hidden');
+                statusBadge.textContent = '💾 Gespeichert';
+                statusBadge.className = 'text-[11px] font-extrabold text-[#86efac] text-outline-sm';
+            }
+        }
+
+        function loadMetaProgress() {
+            metaState.storageAvailable = isLocalStorageAvailable();
+            updateStorageBadge();
+            if (!metaState.storageAvailable) return;
+
+            try {
+                const raw = window.localStorage.getItem(META_STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (typeof parsed.acorns === 'number') metaState.acorns = Math.max(0, Math.floor(parsed.acorns));
@@ -669,13 +696,102 @@
                         }
                     }
                 }
-            } catch (e) {}
+            } catch (e) {
+                metaState.storageAvailable = false;
+                updateStorageBadge();
+            }
         }
 
         function saveMetaProgress() {
+            if (!metaState.storageAvailable) return false;
             try {
-                localStorage.setItem(META_STORAGE_KEY, JSON.stringify(metaState));
+                window.localStorage.setItem(META_STORAGE_KEY, JSON.stringify({
+                    acorns: metaState.acorns,
+                    upgrades: metaState.upgrades
+                }));
+                return true;
+            } catch (e) {
+                metaState.storageAvailable = false;
+                updateStorageBadge();
+                return false;
+            }
+        }
+
+        function clearSavedRun() {
+            if (!metaState.storageAvailable) return;
+            try {
+                window.localStorage.removeItem(RUN_STORAGE_KEY);
             } catch (e) {}
+            refreshStartContinueUI();
+        }
+
+        function readSavedRun() {
+            if (!metaState.storageAvailable) return null;
+            try {
+                const raw = window.localStorage.getItem(RUN_STORAGE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed.world !== 'number' || typeof parsed.level !== 'number') return null;
+                return parsed;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function saveRunProgress() {
+            if (!metaState.storageAvailable || state.gameOver) return false;
+            try {
+                const payload = {
+                    savedAt: Date.now(),
+                    world: Math.max(1, Math.floor(state.world)),
+                    treesFelledTotal: Math.max(0, Math.floor(state.treesFelledTotal)),
+                    monstersKilledTotal: Math.max(0, Math.floor(state.monstersKilledTotal)),
+                    acornsEarnedThisRun: Math.max(0, Math.floor(state.acornsEarnedThisRun)),
+                    monstersUnlocked: Boolean(state.monstersUnlocked),
+                    wood: Math.max(0, Math.floor(state.wood)),
+                    exp: Math.max(0, Math.floor(state.exp)),
+                    maxExp: Math.max(10, Math.floor(state.maxExp)),
+                    level: Math.max(1, Math.floor(state.level)),
+                    hp: Math.max(1, Math.ceil(state.hp)),
+                    maxHp: Math.max(1, Math.ceil(state.maxHp)),
+                    weaponKey: state.weaponKey,
+                    ownedWeapons: Array.from(state.ownedWeapons),
+                    damageMult: state.damageMult,
+                    fireRateMult: state.fireRateMult,
+                    woodGainMult: state.woodGainMult,
+                    moveSpeed: state.moveSpeed,
+                    magnetRange: state.magnetRange,
+                    companions: state.companions.map(c => ({
+                        furColor: c.furColor,
+                        hatColor: c.hatColor
+                    })),
+                    hasCollectorCat: Boolean(state.collectorCat)
+                };
+                window.localStorage.setItem(RUN_STORAGE_KEY, JSON.stringify(payload));
+                return true;
+            } catch (e) {
+                metaState.storageAvailable = false;
+                updateStorageBadge();
+                return false;
+            }
+        }
+
+        function refreshStartContinueUI() {
+            const saved = readSavedRun();
+            const contBtn = document.getElementById('continueRunBtn');
+            const infoEl = document.getElementById('savedRunInfo');
+            const startBtn = document.getElementById('startGameBtn');
+
+            if (saved) {
+                contBtn.classList.remove('hidden');
+                infoEl.classList.remove('hidden');
+                infoEl.textContent = `💾 Gespeicherter Run: WORLD ${saved.world} • Lv.${saved.level} • 🪵 ${saved.wood}`;
+                startBtn.textContent = '🆕 NEUES ABENTEUER';
+            } else {
+                contBtn.classList.add('hidden');
+                infoEl.classList.add('hidden');
+                startBtn.textContent = '▶️ ABENTEUER STARTEN';
+            }
         }
 
         function getMetaUpgradeCost(cfg) {
@@ -743,7 +859,7 @@
         }
 
         // ==========================================
-        // 3. WAFFEN-DATENBANK (inkl. Evolutionen), BIOME & SVGs
+        // 3. WAFFEN-DATENBANK, BIOME & SVGs
         // ==========================================
         const WEAPONS = {
             pistol: {
@@ -842,7 +958,6 @@
                 aoeRadius: 90,
                 chainCount: 0
             },
-            // EVOLUTION 1: Triple Blaster + Gatling Gun -> Plasma-Salve
             plasma: {
                 id: 'plasma',
                 name: 'Plasma-Salve ⚡',
@@ -860,7 +975,6 @@
                 aoeRadius: 75,
                 chainCount: 0
             },
-            // EVOLUTION 2: Mega Cannon + Laser/Plasma -> Kettenblitz-Kanone
             chainlightning: {
                 id: 'chainlightning',
                 name: 'Kettenblitz ⚡',
@@ -1035,7 +1149,7 @@
         }
 
         // ==========================================
-        // 4. SPIELZUSTAND & ENDLOSES WELTEN-SETUP
+        // 4. SPIELZUSTAND & WELTEN-SETUP
         // ==========================================
         const state = {
             width: window.innerWidth || 800,
@@ -1070,9 +1184,9 @@
             frenzyTimer: 0,
             screenShake: 0,
             hasMoved: false,
+            autosaveTimer: 0,
             lastTime: performance.now(),
 
-            // Spieler-Katze
             player: {
                 x: -140,
                 y: 140,
@@ -1087,11 +1201,9 @@
                 facing: 1
             },
 
-            // Begleiter-Katzen ("Cat +1") & Sägewerk-Sammler-Katze
             companions: [],
             collectorCat: null,
 
-            // Lagerfeuer-Außenposten in jeder Welt
             campfire: {
                 x: -60,
                 y: 40,
@@ -1100,7 +1212,6 @@
                 flamePhase: 0
             },
 
-            // Aktive Skills (0: Sägeblatt-Sturm, 1: Schockwelle, 2: Holz-Magnet-Puls)
             skills: [
                 { id: 'saw', cooldown: 14, remainingCd: 0, activeTimer: 0, sawAngle: 0, hitMap: new Map() },
                 { id: 'shockwave', cooldown: 11, remainingCd: 0, activeTimer: 0 },
@@ -1109,13 +1220,8 @@
             shockwaveRings: [],
             lightningArcs: [],
 
-            // Kamera
-            camera: {
-                x: -140,
-                y: 140
-            },
+            camera: { x: -140, y: 140 },
 
-            // Virtueller Joystick
             joystick: {
                 active: false,
                 originX: 0,
@@ -1129,7 +1235,6 @@
 
             keys: {},
 
-            // Spielobjekte
             trees: [],
             monsters: [],
             stumps: [],
@@ -1153,8 +1258,7 @@
             return WORLD_BIOMES[(state.world - 1) % WORLD_BIOMES.length];
         }
 
-        // Initialisiert einen neuen Run mit Anwendung der permanenten Gold-Eichel-Upgrades
-        function initWorld() {
+        function initWorld(savedRun = null) {
             clearTransitionTimers();
 
             const bonusHp = (metaState.upgrades.hp || 0) * 30;
@@ -1164,32 +1268,12 @@
 
             state.paused = false;
             state.gameOver = false;
-            state.world = 1;
-            state.treesFelledTotal = 0;
-            state.monstersKilledTotal = 0;
-            state.acornsEarnedThisRun = 0;
-            state.monstersUnlocked = false;
-            state.worldTransitioning = false;
-            state.wood = 12;
-            state.exp = 0;
-            state.maxExp = 110;
-            state.level = 1;
-            state.maxHp = 100 + bonusHp;
-            state.hp = state.maxHp;
             state.invulnTimer = 0;
             state.passiveRegenTimer = 0;
             state.campfireHealAccum = 0;
-            state.weaponKey = 'pistol';
-            state.ownedWeapons = new Set(['pistol']);
-            state.damageMult = bonusDmg;
-            state.fireRateMult = 1.0;
-            state.woodGainMult = bonusWood;
-            state.moveSpeed = 225;
-            state.magnetRange = 130 + bonusMagnet;
             state.frenzyTimer = 0;
             state.screenShake = 0;
-            state.companions = [];
-            state.collectorCat = null;
+            state.autosaveTimer = 0;
             state.floatingTexts = [];
             state.shockwaveRings = [];
             state.lightningArcs = [];
@@ -1208,7 +1292,68 @@
                 if (s.hitMap) s.hitMap.clear();
             });
 
-            // Overlays schließen
+            if (savedRun) {
+                state.world = Math.max(1, Math.floor(savedRun.world || 1));
+                state.treesFelledTotal = Math.max(0, Math.floor(savedRun.treesFelledTotal || 0));
+                state.monstersKilledTotal = Math.max(0, Math.floor(savedRun.monstersKilledTotal || 0));
+                state.acornsEarnedThisRun = Math.max(0, Math.floor(savedRun.acornsEarnedThisRun || 0));
+                state.monstersUnlocked = Boolean(savedRun.monstersUnlocked || state.world >= 2);
+                state.wood = Math.max(0, Math.floor(savedRun.wood ?? 12));
+                state.exp = Math.max(0, Math.floor(savedRun.exp ?? 0));
+                state.maxExp = Math.max(10, Math.floor(savedRun.maxExp ?? 110));
+                state.level = Math.max(1, Math.floor(savedRun.level ?? 1));
+                state.maxHp = Math.max(100 + bonusHp, Math.ceil(savedRun.maxHp ?? (100 + bonusHp)));
+                state.hp = Math.max(1, Math.min(state.maxHp, Math.ceil(savedRun.hp ?? state.maxHp)));
+                state.weaponKey = WEAPONS[savedRun.weaponKey] ? savedRun.weaponKey : 'pistol';
+                state.ownedWeapons = new Set(Array.isArray(savedRun.ownedWeapons) && savedRun.ownedWeapons.length > 0 ? savedRun.ownedWeapons : ['pistol']);
+                state.ownedWeapons.add(state.weaponKey);
+                state.damageMult = Math.max(bonusDmg, Number(savedRun.damageMult) || bonusDmg);
+                state.fireRateMult = Math.max(1.0, Number(savedRun.fireRateMult) || 1.0);
+                state.woodGainMult = Math.max(bonusWood, Number(savedRun.woodGainMult) || bonusWood);
+                state.moveSpeed = Math.max(225, Number(savedRun.moveSpeed) || 225);
+                state.magnetRange = Math.max(130 + bonusMagnet, Number(savedRun.magnetRange) || (130 + bonusMagnet));
+
+                state.companions = Array.isArray(savedRun.companions)
+                    ? savedRun.companions.map((c, idx) => ({
+                        x: state.player.x - 25 - (idx % 3) * 14,
+                        y: state.player.y + 20 + Math.floor(idx / 3) * 14,
+                        furColor: c.furColor || '#fde68a',
+                        hatColor: c.hatColor || '#92400e',
+                        angle: 0,
+                        fireTimer: Math.random() * 0.3,
+                        recoil: 0,
+                        walkCycle: 0,
+                        facing: 1
+                    }))
+                    : [];
+
+                state.collectorCat = savedRun.hasCollectorCat
+                    ? { x: state.player.x + 30, y: state.player.y + 24, walkCycle: 0, facing: 1 }
+                    : null;
+            } else {
+                clearSavedRun();
+                state.world = 1;
+                state.treesFelledTotal = 0;
+                state.monstersKilledTotal = 0;
+                state.acornsEarnedThisRun = 0;
+                state.monstersUnlocked = false;
+                state.wood = 12;
+                state.exp = 0;
+                state.maxExp = 110;
+                state.level = 1;
+                state.maxHp = 100 + bonusHp;
+                state.hp = state.maxHp;
+                state.weaponKey = 'pistol';
+                state.ownedWeapons = new Set(['pistol']);
+                state.damageMult = bonusDmg;
+                state.fireRateMult = 1.0;
+                state.woodGainMult = bonusWood;
+                state.moveSpeed = 225;
+                state.magnetRange = 130 + bonusMagnet;
+                state.companions = [];
+                state.collectorCat = null;
+            }
+
             document.getElementById('gameOverModal').classList.add('hidden');
             document.getElementById('gameOverModal').classList.remove('flex');
             document.getElementById('rewardModal').classList.add('hidden');
@@ -1222,10 +1367,11 @@
             document.getElementById('frenzyActiveBadge').classList.add('hidden');
             document.getElementById('campfirePrompt').classList.add('hidden');
 
-            setupWorld(1);
+            setupWorld(state.world, false);
+            saveRunProgress();
         }
 
-        function setupWorld(worldNum) {
+        function setupWorld(worldNum, shouldSave = true) {
             state.world = worldNum;
             state.worldTransitioning = false;
             state.stumps = [];
@@ -1247,7 +1393,6 @@
             state.camera.x = state.player.x;
             state.camera.y = state.player.y;
 
-            // Lagerfeuer-Position auf einer sicheren Lichtung nahe dem Start platzieren
             state.campfire.x = -35;
             state.campfire.y = 65;
             state.campfire.boostCost = Math.max(8, 8 + (worldNum - 1) * 5);
@@ -1263,7 +1408,6 @@
                 state.collectorCat.y = state.campfire.y + 20;
             }
 
-            // Grasbüschel & Steine
             for (let i = 0; i < 65; i++) {
                 state.grassTufts.push({
                     x: -420 + Math.random() * 1450,
@@ -1283,9 +1427,11 @@
             generateFiniteForest(worldNum);
             generateWorldMonsters(worldNum);
             updateHud();
+            if (shouldSave && state.started) {
+                saveRunProgress();
+            }
         }
 
-        // Endlicher Wald mit Spezial-Bäumen (Normal, Giant, Gold, Kristall, Explosiv-Pilz)
         function generateFiniteForest(worldNum) {
             state.trees = [];
             const targetCount = Math.min(38, 24 + (worldNum - 1) * 2);
@@ -1298,7 +1444,6 @@
                 const tx = -380 + Math.random() * 1380;
                 const ty = -920 + Math.random() * 1240;
 
-                // Start-Lichtung & Lagerfeuer-Radius frei halten
                 if (Math.hypot(tx - state.player.x, ty - state.player.y) < 175) continue;
                 if (Math.hypot(tx - state.campfire.x, ty - state.campfire.y) < 135) continue;
 
@@ -1311,7 +1456,6 @@
                 }
                 if (tooClose) continue;
 
-                // Baum-Typ bestimmen
                 let treeType = 'normal';
                 const roll = Math.random();
                 if (roll < 0.11) {
@@ -1437,7 +1581,6 @@
                 });
             }
 
-            // Mini-Boss ab Welt 3 spawnen (Wut-Golem oder Schattenwolf)
             if (allowMiniBoss && worldNum >= 3) {
                 const isWolf = worldNum % 2 === 0;
                 const bossType = isWolf ? 'shadowwolf' : 'ragegolem';
@@ -1498,8 +1641,19 @@
         window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
 
+        // Speichert beim Verlassen / Tab-Wechsel zuverlässig mit
+        window.addEventListener('pagehide', () => {
+            saveMetaProgress();
+            if (state.started && !state.gameOver) saveRunProgress();
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && state.started && !state.gameOver) {
+                saveRunProgress();
+            }
+        });
+
         // ==========================================
-        // 6. EINGABE (Joystick, Tastatur & Aktive Skills)
+        // 6. EINGABE
         // ==========================================
         function hideTutorial() {
             if (!state.hasMoved) {
@@ -1618,7 +1772,6 @@
             state.keys[e.code] = false;
         });
 
-        // Aktive Skills auslösen
         function activateSkill(index) {
             sfx.init();
             if (!state.started || state.paused || state.gameOver) return;
@@ -1629,7 +1782,6 @@
             const basePower = weapon.damage * state.damageMult;
 
             if (index === 0) {
-                // 1) Sägeblatt-Sturm (5 Sekunden rotierende Sägen um die Katze)
                 skill.remainingCd = skill.cooldown;
                 skill.activeTimer = 5.0;
                 skill.sawAngle = 0;
@@ -1646,7 +1798,6 @@
                     maxLife: 0.9
                 });
             } else if (index === 1) {
-                // 2) Schockwelle (stößt Monster weg + hoher Flächenschaden)
                 skill.remainingCd = skill.cooldown;
                 sfx.playExplosion();
                 state.screenShake = Math.max(state.screenShake, 10);
@@ -1678,7 +1829,6 @@
                     }
                 }
             } else if (index === 2) {
-                // 3) Holz-Magnet-Puls (zieht sofort alle Holzstämme & EXP-Kristalle auf der gesamten Karte an)
                 skill.remainingCd = skill.cooldown;
                 skill.activeTimer = 2.8;
                 sfx.playSkill();
@@ -1700,7 +1850,6 @@
         document.getElementById('skillBtn1').addEventListener('click', () => activateSkill(1));
         document.getElementById('skillBtn2').addEventListener('click', () => activateSkill(2));
 
-        // Lagerfeuer-Boost Button
         document.getElementById('campfireBoostBtn').addEventListener('click', () => {
             sfx.init();
             if (state.paused || state.gameOver) return;
@@ -1711,6 +1860,7 @@
             state.frenzyTimer = 14.0;
             sfx.playUnlock();
             updateHud();
+            saveRunProgress();
             state.floatingTexts.push({
                 x: state.player.x,
                 y: state.player.y - 48,
@@ -1735,6 +1885,12 @@
         function update(dt) {
             if (!state.started || state.paused || state.gameOver) return;
 
+            state.autosaveTimer += dt;
+            if (state.autosaveTimer >= 5.0) {
+                state.autosaveTimer = 0;
+                saveRunProgress();
+            }
+
             if (state.screenShake > 0) {
                 state.screenShake = Math.max(0, state.screenShake - dt * 28);
             }
@@ -1742,7 +1898,6 @@
                 state.invulnTimer = Math.max(0, state.invulnTimer - dt);
             }
 
-            // Kampfrausch-Timer
             if (state.frenzyTimer > 0) {
                 state.frenzyTimer = Math.max(0, state.frenzyTimer - dt);
                 const badge = document.getElementById('frenzyActiveBadge');
@@ -1753,17 +1908,14 @@
                 }
             }
 
-            // Skill-Abklingzeiten & aktive Effekte aktualisieren
             updateSkills(dt);
 
-            // Lagerfeuer-Heilung & Interaktion prüfen
             state.campfire.flamePhase += dt * 9;
             const distToCampfire = Math.hypot(state.player.x - state.campfire.x, state.player.y - state.campfire.y);
             const campfirePrompt = document.getElementById('campfirePrompt');
             const campfireBtn = document.getElementById('campfireBoostBtn');
 
             if (distToCampfire <= state.campfire.radius) {
-                // Im warmen Lichtkreis langsam heilen
                 if (state.hp < state.maxHp) {
                     state.campfireHealAccum += dt * (state.maxHp * 0.09);
                     if (state.campfireHealAccum >= 1) {
@@ -1779,7 +1931,6 @@
                 campfireBtn.classList.toggle('opacity-60', !canAffordBoost);
             } else {
                 campfirePrompt.classList.add('hidden');
-                // Sehr langsame passive HP-Regeneration außerhalb
                 if (state.hp < state.maxHp && state.invulnTimer <= 0) {
                     state.passiveRegenTimer += dt;
                     if (state.passiveRegenTimer >= 1.2) {
@@ -1790,7 +1941,6 @@
                 }
             }
 
-            // 1. Spieler-Bewegung
             state.player.knockX *= Math.pow(0.05, dt);
             state.player.knockY *= Math.pow(0.05, dt);
 
@@ -1826,11 +1976,9 @@
                 state.player.walkCycle = 0;
             }
 
-            // Kamera folgt der Spieler-Katze
             state.camera.x += (state.player.x - state.camera.x) * Math.min(1, dt * 8);
             state.camera.y += (state.player.y - state.camera.y) * Math.min(1, dt * 8);
 
-            // Begleiter-Katzen ("Cat +1")
             state.companions.forEach((comp, idx) => {
                 const formationAngle = (idx * 2.1) + 2.4;
                 const formationDist = 46 + Math.floor(idx / 3) * 28;
@@ -1851,12 +1999,10 @@
                 }
             });
 
-            // Sägewerk-Sammler-Katze (sammelt selbstständig Holz auf der ganzen Karte)
             if (state.collectorCat) {
                 updateCollectorCat(dt);
             }
 
-            // 2. Bäume aktualisieren
             let aliveTreesCount = 0;
             for (const tree of state.trees) {
                 if (!tree.alive) continue;
@@ -1866,7 +2012,6 @@
                 else tree.shakeX = 0;
             }
 
-            // 2b. Monster & Mini-Bosse aktualisieren
             let aliveMonstersCount = 0;
             let activeBoss = null;
             for (const m of state.monsters) {
@@ -1910,7 +2055,6 @@
                 }
             }
 
-            // Boss-HUD ein-/ausblenden
             const bossHud = document.getElementById('bossHudBar');
             if (activeBoss) {
                 bossHud.classList.remove('hidden');
@@ -1922,14 +2066,12 @@
                 bossHud.classList.add('hidden');
             }
 
-            // 3. Auto-Targeting & Schießen
             const weapon = WEAPONS[state.weaponKey] || WEAPONS.pistol;
             updateShooter(state.player, weapon, 1.0, dt, true);
             for (const comp of state.companions) {
                 updateShooter(comp, weapon, 0.72, dt, false);
             }
 
-            // 4. Projektile bewegen & Kollisionen prüfen
             for (let i = state.bullets.length - 1; i >= 0; i--) {
                 const b = state.bullets[i];
                 b.x += b.vx * dt;
@@ -1943,7 +2085,6 @@
 
                 let bulletConsumed = false;
 
-                // Treffer auf Monster
                 for (const m of state.monsters) {
                     if (!m.alive || b.hitEntities.has(m)) continue;
                     const hitDist = Math.hypot(b.x - m.x, b.y - (m.y - 14 * m.scale));
@@ -1967,7 +2108,6 @@
 
                 if (bulletConsumed) continue;
 
-                // Treffer auf Bäume
                 for (const tree of state.trees) {
                     if (!tree.alive || b.hitEntities.has(tree)) continue;
                     const hitDist = Math.hypot(b.x - tree.x, b.y - (tree.y - 24 * tree.scale));
@@ -1985,9 +2125,9 @@
                 }
             }
 
-            // 5. Holzstämme & EXP-Kristalle einsammeln
             const allTargetsCleared = aliveTreesCount === 0 && aliveMonstersCount === 0;
             const magnetSkillActive = state.skills[2].activeTimer > 0;
+            let pickedUpLoot = false;
 
             for (let i = state.logs.length - 1; i >= 0; i--) {
                 const log = state.logs[i];
@@ -2012,6 +2152,7 @@
 
                         if (dist < 30) {
                             state.wood += log.amount;
+                            pickedUpLoot = true;
                             updateHud();
                             sfx.playLogPickup();
                             state.logs.splice(i, 1);
@@ -2043,6 +2184,7 @@
                         }
 
                         if (dist < 30) {
+                            pickedUpLoot = true;
                             gainExp(crys.amount);
                             sfx.playLogPickup();
                             state.expCrystals.splice(i, 1);
@@ -2052,12 +2194,14 @@
                 }
             }
 
-            // 6. Nächste Welt sobald alle Bäume gefällt, Monster besiegt und Loot gesammelt ist
+            if (pickedUpLoot) {
+                saveRunProgress();
+            }
+
             if (allTargetsCleared && state.logs.length === 0 && state.expCrystals.length === 0 && !state.worldTransitioning && !state.paused && !state.gameOver) {
                 triggerWorldClearTransition();
             }
 
-            // 7. Partikel, Schockwellen, Blitze & Schwebende Zahlen
             for (let i = state.particles.length - 1; i >= 0; i--) {
                 const p = state.particles[i];
                 p.x += p.vx * dt;
@@ -2101,7 +2245,6 @@
                 if (skill.activeTimer > 0) {
                     skill.activeTimer = Math.max(0, skill.activeTimer - dt);
 
-                    // Sägeblatt-Sturm Schaden an Bäumen und Monstern im Umkreis
                     if (idx === 0) {
                         skill.sawAngle += dt * 9.5;
                         const sawRadius = 86;
@@ -2157,7 +2300,6 @@
 
         function updateCollectorCat(dt) {
             const cat = state.collectorCat;
-            // Nächsten Holzstamm oder Kristall auf der Karte suchen
             let targetItem = null;
             let bestDist = Infinity;
 
@@ -2196,11 +2338,12 @@
                 cat.walkCycle = 0;
             }
 
-            // Einsammeln wenn nah genug
+            let collected = false;
             for (let i = state.logs.length - 1; i >= 0; i--) {
                 const log = state.logs[i];
                 if (Math.hypot(log.x - cat.x, log.y - cat.y) < 34) {
                     state.wood += log.amount;
+                    collected = true;
                     updateHud();
                     sfx.playLogPickup();
                     state.logs.splice(i, 1);
@@ -2209,11 +2352,13 @@
             for (let i = state.expCrystals.length - 1; i >= 0; i--) {
                 const crys = state.expCrystals[i];
                 if (Math.hypot(crys.x - cat.x, crys.y - cat.y) < 34) {
+                    collected = true;
                     gainExp(crys.amount);
                     sfx.playLogPickup();
                     state.expCrystals.splice(i, 1);
                 }
             }
+            if (collected) saveRunProgress();
         }
 
         function triggerChainLightning(sourceMonster, damage, jumps) {
@@ -2259,7 +2404,6 @@
             document.getElementById('worldClearTitle').textContent = `WORLD ${clearedWorld} CLEARED!`;
             document.getElementById('worldClearNextSub').textContent = `Weiter zu WORLD ${nextWorld} • ${nextBiome.name}`;
 
-            // +30% HP Heilung & Goldene Eicheln gutschreiben
             const healAmount = Math.round(state.maxHp * 0.3);
             state.hp = Math.min(state.maxHp, state.hp + healAmount);
             const acornsGained = 2 + Math.floor(clearedWorld / 2);
@@ -2279,7 +2423,7 @@
             }, 950);
 
             const t2 = setTimeout(() => {
-                setupWorld(nextWorld);
+                setupWorld(nextWorld, true);
                 backdrop.style.backgroundColor = 'rgba(30, 24, 21, 0)';
             }, 1550);
 
@@ -2323,6 +2467,8 @@
 
             if (state.hp <= 0) {
                 triggerGameOver();
+            } else {
+                saveRunProgress();
             }
         }
 
@@ -2332,6 +2478,7 @@
             state.joystick.dx = 0;
             state.joystick.dy = 0;
             saveMetaProgress();
+            clearSavedRun();
 
             document.getElementById('goWorldText').textContent = `WORLD ${state.world}`;
             document.getElementById('goLevelText').textContent = `Lv. ${state.level}`;
@@ -2345,7 +2492,6 @@
         }
 
         function findNearestTarget(x, y, maxRange) {
-            // Priorität 1: Feindliche Monster in Reichweite
             let bestMonster = null;
             let bestMonsterDist = maxRange * 1.15;
             for (const m of state.monsters) {
@@ -2360,7 +2506,6 @@
                 return { x: bestMonster.x, y: bestMonster.y, aimOffsetY: 14 * bestMonster.scale };
             }
 
-            // Priorität 2: Bäume in Reichweite (Spezialbäume leicht bevorzugt)
             let bestTree = null;
             let bestTreeScore = Infinity;
             for (const tree of state.trees) {
@@ -2478,7 +2623,6 @@
                 spawnWoodChips(tree.x, tree.y - 20, tree.treeType === 'giant' ? 16 : 10);
                 updateHud();
 
-                // Spezial-Effekt beim Fällen eines Explosiv-Pilz-Baums!
                 if (tree.treeType === 'explosive') {
                     sfx.playExplosion();
                     state.screenShake = Math.max(state.screenShake, 9);
@@ -2498,7 +2642,6 @@
                     }
                 }
 
-                // Holzstämme droppen
                 const logBundles = Math.min(5, Math.ceil(tree.woodDrop / 2));
                 const woodPerBundle = Math.max(1, Math.ceil(tree.woodDrop / logBundles));
                 for (let i = 0; i < logBundles; i++) {
@@ -2515,7 +2658,6 @@
                     });
                 }
 
-                // Kristallbäume lassen zusätzliche EXP-Kristalle fallen
                 if (tree.treeType === 'crystal') {
                     for (let i = 0; i < 3; i++) {
                         const angle = Math.random() * Math.PI * 2;
@@ -2533,6 +2675,7 @@
                 }
 
                 gainExp(tree.expDrop);
+                saveRunProgress();
             }
         }
 
@@ -2574,7 +2717,6 @@
                 sfx.playMonsterDie();
                 spawnMonsterSparks(monster.x, monster.y - 15, monster.type, monster.isBoss ? 22 : 12);
 
-                // Goldene Eicheln von Mini-Bossen gutschreiben
                 if (monster.acornDrop > 0) {
                     metaState.acorns += monster.acornDrop;
                     state.acornsEarnedThisRun += monster.acornDrop;
@@ -2593,7 +2735,6 @@
 
                 updateHud();
 
-                // Holzstämme droppen
                 const logBundles = Math.min(5, Math.ceil(monster.woodDrop / 2));
                 const woodPerBundle = Math.max(1, Math.ceil(monster.woodDrop / logBundles));
                 for (let i = 0; i < logBundles; i++) {
@@ -2610,7 +2751,6 @@
                     });
                 }
 
-                // EXP-Kristalle droppen
                 const crystalCount = monster.isBoss ? 6 : monster.type === 'golem' ? 4 : 2;
                 const expPerCrystal = Math.max(5, Math.ceil(monster.expDrop / crystalCount));
                 for (let i = 0; i < crystalCount; i++) {
@@ -2626,6 +2766,8 @@
                         amount: expPerCrystal
                     });
                 }
+
+                saveRunProgress();
             }
         }
 
@@ -2681,6 +2823,7 @@
                 }
 
                 updateHud();
+                saveRunProgress();
                 openRewardModal();
             } else {
                 updateHud();
@@ -2711,7 +2854,6 @@
             const baseWeaponOrder = ['pistol', 'laser', 'assault', 'triple', 'gatling', 'cannon'];
             const currentIdx = baseWeaponOrder.indexOf(state.weaponKey);
 
-            // Waffen-Evolution 1: Plasma-Salve (wenn Triple Blaster oder Gatling Gun vorhanden/erreicht)
             if (!state.ownedWeapons.has('plasma') && (state.ownedWeapons.has('triple') || state.ownedWeapons.has('gatling') || currentIdx >= 3)) {
                 pool.push({
                     type: 'weapon',
@@ -2723,7 +2865,6 @@
                 });
             }
 
-            // Waffen-Evolution 2: Kettenblitz-Kanone (wenn Mega Cannon oder Plasma vorhanden)
             if (!state.ownedWeapons.has('chainlightning') && (state.ownedWeapons.has('cannon') || state.ownedWeapons.has('plasma') || state.world >= 4)) {
                 pool.push({
                     type: 'weapon',
@@ -2735,7 +2876,6 @@
                 });
             }
 
-            // Reguläre nächste Waffen-Stufen
             if (currentIdx !== -1 && currentIdx < baseWeaponOrder.length - 1) {
                 const nextWKey = baseWeaponOrder[currentIdx + 1];
                 const nextW = WEAPONS[nextWKey];
@@ -2762,7 +2902,6 @@
                 });
             }
 
-            // Sägewerk-Sammler-Katze freischalten
             if (!state.collectorCat) {
                 pool.push({
                     type: 'collector',
@@ -2773,7 +2912,6 @@
                 });
             }
 
-            // Begleiter-Katze ("Cat +1")
             if (state.companions.length < 8) {
                 pool.push({
                     type: 'cat',
@@ -2784,7 +2922,6 @@
                 });
             }
 
-            // Heilung wenn HP unter 85%
             if (state.hp < state.maxHp * 0.85) {
                 pool.push({
                     type: 'heal',
@@ -2795,7 +2932,6 @@
                 });
             }
 
-            // Schaden & Feuerrate
             pool.push({
                 type: 'power',
                 iconType: 'power',
@@ -2804,7 +2940,6 @@
                 cost: Math.max(5, Math.round(scaleCost * 0.9))
             });
 
-            // Max HP
             pool.push({
                 type: 'maxhp',
                 iconType: 'maxhp',
@@ -2813,7 +2948,6 @@
                 cost: Math.max(4, Math.round(scaleCost * 0.8))
             });
 
-            // Speed & Magnet
             pool.push({
                 type: 'speed',
                 iconType: 'speed',
@@ -2825,7 +2959,6 @@
             const shuffled = [...pool].sort(() => Math.random() - 0.5);
             const selected = shuffled.slice(0, 3);
 
-            // Mindestens eine Karte an das aktuelle Holz anpassen, falls Holz knapp ist
             const minCost = Math.min(...selected.map(c => c.cost));
             if (state.wood < minCost && state.wood > 0) {
                 selected[selected.length - 1].cost = state.wood;
@@ -2903,6 +3036,7 @@
                 state.ownedWeapons.add(choice.weaponKey);
                 const wObj = WEAPONS[choice.weaponKey];
                 updateHud();
+                saveRunProgress();
                 showUnlockShowcase(
                     wObj.name,
                     getRewardSVG(choice.iconType),
@@ -2916,6 +3050,7 @@
                     facing: 1
                 };
                 updateHud();
+                saveRunProgress();
                 showUnlockShowcase('Sägewerk-Sammler', getRewardSVG('collector'), 'SAMMELT AUTOMATISCH HOLZ!');
             } else if (choice.type === 'cat') {
                 const catColors = ['#fde68a', '#fed7aa', '#e5e7eb', '#d6d3d1', '#fbcfe8'];
@@ -2933,30 +3068,35 @@
                     facing: 1
                 });
                 updateHud();
+                saveRunProgress();
                 sfx.playUnlock();
                 state.paused = false;
             } else if (choice.type === 'power') {
                 state.damageMult *= 1.4;
                 state.fireRateMult *= 1.12;
                 updateHud();
+                saveRunProgress();
                 sfx.playUnlock();
                 state.paused = false;
             } else if (choice.type === 'speed') {
                 state.moveSpeed = Math.min(365, state.moveSpeed + 22);
                 state.magnetRange += 45;
                 updateHud();
+                saveRunProgress();
                 sfx.playUnlock();
                 state.paused = false;
             } else if (choice.type === 'heal') {
                 const healVal = Math.round(state.maxHp * 0.6);
                 state.hp = Math.min(state.maxHp, state.hp + healVal);
                 updateHud();
+                saveRunProgress();
                 sfx.playHeal();
                 state.paused = false;
             } else if (choice.type === 'maxhp') {
                 state.maxHp += 45;
                 state.hp = Math.min(state.maxHp, state.hp + 45);
                 updateHud();
+                saveRunProgress();
                 sfx.playHeal();
                 state.paused = false;
             }
@@ -2990,19 +3130,28 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             state.paused = false;
+            saveRunProgress();
+        });
+
+        document.getElementById('continueRunBtn').addEventListener('click', () => {
+            sfx.init();
+            const saved = readSavedRun();
+            document.getElementById('startScreenModal').classList.add('hidden');
+            state.started = true;
+            initWorld(saved);
         });
 
         document.getElementById('startGameBtn').addEventListener('click', () => {
             sfx.init();
             document.getElementById('startScreenModal').classList.add('hidden');
             state.started = true;
-            initWorld();
+            initWorld(null);
         });
 
         document.getElementById('tryAgainBtn').addEventListener('click', () => {
             sfx.init();
             state.started = true;
-            initWorld();
+            initWorld(null);
         });
 
         function updateHud() {
@@ -3056,10 +3205,8 @@
             const shakeY = (Math.random() - 0.5) * state.screenShake * 2;
             ctx.translate(w / 2 - state.camera.x + shakeX, h / 2 - state.camera.y + shakeY);
 
-            // 1. Felsklippen-Plateau & Wiese
             drawWorldTerrain(biome);
 
-            // 2. Grasbüschel & Steine
             for (const g of state.grassTufts) {
                 drawGrassTuft(g.x, g.y, g.scale, biome);
             }
@@ -3067,13 +3214,11 @@
                 drawRock(r.x, r.y, r.scale);
             }
 
-            // 3. Baumstümpfe & Lagerfeuer-Außenposten
             for (const stump of state.stumps) {
                 drawTreeStump(stump);
             }
             drawCampfireOutpost();
 
-            // 4. Tiefe-Sortierung (Y-Sorting)
             const renderables = [];
 
             for (const tree of state.trees) {
@@ -3121,12 +3266,10 @@
                 }
             }
 
-            // 5. Aktive Sägeblätter um den Spieler (Skill 1)
             if (state.skills[0].activeTimer > 0) {
                 drawOrbitingSaws();
             }
 
-            // 6. Schockwellen-Ringe & Kettenblitze
             for (const ring of state.shockwaveRings) {
                 const alpha = Math.max(0, ring.life / ring.maxLife);
                 ctx.save();
@@ -3152,15 +3295,12 @@
                 ctx.restore();
             }
 
-            // 7. Wegweiser-Pfeil zu den letzten verbleibenden Zielen
             drawRemainingTargetPointer();
 
-            // 8. Projektile
             for (const b of state.bullets) {
                 drawBullet(b);
             }
 
-            // 9. Partikel
             for (const p of state.particles) {
                 ctx.fillStyle = p.color;
                 ctx.strokeStyle = '#1e1815';
@@ -3171,7 +3311,6 @@
                 ctx.stroke();
             }
 
-            // 10. Schwebende Schadenszahlen
             for (const ft of state.floatingTexts) {
                 const alpha = Math.min(1, ft.life / Math.max(0.01, ft.maxLife) * 1.4);
                 ctx.save();
@@ -3188,7 +3327,6 @@
 
             ctx.restore();
 
-            // 11. Virtuellen Joystick zeichnen
             if (state.joystick.active) {
                 drawVirtualJoystick();
             }
@@ -3233,7 +3371,6 @@
             ctx.save();
             ctx.translate(cf.x, cf.y);
 
-            // Warmer Heilungs-Kreis
             const pulse = 1 + Math.sin(cf.flamePhase * 0.6) * 0.03;
             ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
             ctx.strokeStyle = 'rgba(251, 146, 60, 0.55)';
@@ -3245,7 +3382,6 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Steinkreis um das Feuer
             ctx.fillStyle = '#78716c';
             ctx.strokeStyle = '#1e1815';
             ctx.lineWidth = 2.5;
@@ -3257,14 +3393,12 @@
                 ctx.stroke();
             }
 
-            // Holzscheite
             ctx.fillStyle = '#7c2d12';
             ctx.beginPath();
             ctx.roundRect(-14, -4, 28, 8, 3);
             ctx.fill();
             ctx.stroke();
 
-            // Animierte Flammen
             const flicker = Math.sin(cf.flamePhase) * 4;
             ctx.fillStyle = '#f97316';
             ctx.beginPath();
@@ -3433,13 +3567,11 @@
             ctx.translate(tree.x + tree.shakeX, tree.y);
             ctx.scale(tree.scale, tree.scale);
 
-            // Bodenschatten
             ctx.fillStyle = 'rgba(30, 24, 21, 0.24)';
             ctx.beginPath();
             ctx.ellipse(0, 6, 26, 10, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // Baumstamm
             ctx.fillStyle = biome.trunk;
             ctx.strokeStyle = '#1e1815';
             ctx.lineWidth = 3.5;
@@ -3448,9 +3580,7 @@
             ctx.fill();
             ctx.stroke();
 
-            // Spezielle Farbgebung für Gold-, Kristall- und Explosiv-Pilz-Bäume
             if (tree.treeType === 'explosive') {
-                // Explosiver Riesenpilz-Baum
                 ctx.fillStyle = tree.hitFlash > 0.3 ? '#ffffff' : '#dc2626';
                 ctx.strokeStyle = '#1e1815';
                 ctx.lineWidth = 4;
@@ -3462,7 +3592,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Gelbe Warnpunkte auf dem Pilzhut
                 ctx.fillStyle = '#fde047';
                 ctx.beginPath();
                 ctx.arc(-14, -30, 5.5, 0, Math.PI * 2);
@@ -3499,7 +3628,6 @@
                 }
             }
 
-            // HP-Leiste anzeigen, sobald der Baum beschädigt ist
             if (tree.hp < tree.maxHp) {
                 const barW = 42;
                 const barH = 6;
@@ -3578,7 +3706,6 @@
 
             const hopY = Math.abs(Math.sin(m.hopPhase)) * (m.type === 'slime' ? 8 : 4);
 
-            // Boss-Aura am Boden
             if (m.isBoss) {
                 ctx.strokeStyle = 'rgba(236, 72, 153, 0.7)';
                 ctx.lineWidth = 3;
@@ -3587,7 +3714,6 @@
                 ctx.stroke();
             }
 
-            // Bodenschatten
             ctx.fillStyle = 'rgba(30, 24, 21, 0.3)';
             ctx.beginPath();
             ctx.ellipse(0, 6, m.isBoss ? 30 : m.type === 'golem' ? 28 : 19, 8, 0, 0, Math.PI * 2);
@@ -3647,7 +3773,6 @@
                 ctx.arc(5 + ex, -17, 2.8, 0, Math.PI * 2);
                 ctx.fill();
             } else if (m.type === 'shadowwolf') {
-                // Schattenwolf Mini-Boss
                 ctx.fillStyle = m.hitFlash > 0.3 ? '#ffffff' : '#312e81';
                 ctx.strokeStyle = '#1e1815';
                 ctx.lineWidth = 3.8;
@@ -3656,7 +3781,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Wolfsohren
                 ctx.beginPath();
                 ctx.moveTo(-18, -30); ctx.lineTo(-22, -48); ctx.lineTo(-8, -32);
                 ctx.moveTo(18, -30); ctx.lineTo(22, -48); ctx.lineTo(8, -32);
@@ -3670,7 +3794,6 @@
                 ctx.arc(8 + ex, -19, 3.8, 0, Math.PI * 2);
                 ctx.fill();
             } else {
-                // Steingolem & Wut-Golem
                 ctx.fillStyle = m.hitFlash > 0.3 ? '#ffffff' : (m.type === 'ragegolem' ? '#57534e' : '#78716c');
                 ctx.strokeStyle = '#1e1815';
                 ctx.lineWidth = 4;
@@ -3696,7 +3819,6 @@
 
             ctx.restore();
 
-            // HP-Balken über dem Monster
             const barW = m.isBoss ? 64 : m.type === 'golem' ? 54 : 38;
             const barH = 6;
             const barY = m.isBoss ? -60 : m.type === 'golem' ? -58 : -38;
@@ -3747,7 +3869,6 @@
             ctx.fill();
             ctx.stroke();
 
-            // Rotes Stirnband
             ctx.fillStyle = '#ef4444';
             ctx.fillRect(-13, -24, 26, 4.5);
             ctx.strokeRect(-13, -24, 26, 4.5);
@@ -3771,7 +3892,6 @@
                 ctx.globalAlpha = 0.45;
             }
 
-            // Kampfrausch-Aura um den Spieler
             if (isPlayer && state.frenzyTimer > 0) {
                 ctx.strokeStyle = 'rgba(249, 115, 22, 0.75)';
                 ctx.lineWidth = 3.5;
@@ -3789,7 +3909,6 @@
             ctx.ellipse(0, 6, 18, 7, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // Holzstapel auf dem Rücken der Spieler-Katze
             if (isPlayer && state.wood > 0) {
                 const visibleLogs = Math.min(10, Math.ceil(state.wood / 2));
                 const backX = -cat.facing * 15;
@@ -3814,7 +3933,6 @@
             ctx.save();
             ctx.translate(0, -bobY);
 
-            // Schwanz
             const tailSwing = Math.sin(performance.now() * 0.008) * 0.25;
             ctx.save();
             ctx.translate(-cat.facing * 11, -6);
@@ -3831,7 +3949,6 @@
             ctx.stroke();
             ctx.restore();
 
-            // Füßchen
             const legOffset = Math.sin(cat.walkCycle) * 4;
             ctx.fillStyle = furColor;
             ctx.strokeStyle = '#1e1815';
@@ -3842,14 +3959,12 @@
             ctx.fill();
             ctx.stroke();
 
-            // Körper
             ctx.fillStyle = furColor;
             ctx.beginPath();
             ctx.roundRect(-13, -18, 26, 22, 11);
             ctx.fill();
             ctx.stroke();
 
-            // Kopf
             ctx.beginPath();
             ctx.moveTo(-14, -18);
             ctx.lineTo(-15, -34);
@@ -3863,7 +3978,6 @@
             ctx.fill();
             ctx.stroke();
 
-            // Ohren-Mütze
             ctx.fillStyle = hatColor;
             ctx.beginPath();
             ctx.arc(-11, -30, 5, 0, Math.PI * 2);
@@ -3871,7 +3985,6 @@
             ctx.fill();
             ctx.stroke();
 
-            // Gesicht
             const lookX = cat.facing * 2.5;
             ctx.fillStyle = '#1e1815';
             ctx.beginPath();
@@ -3886,7 +3999,6 @@
             ctx.quadraticCurveTo(lookX, -12, 2.5 + lookX, -14);
             ctx.stroke();
 
-            // Waffe
             drawEquippedWeapon(cat, isPlayer);
 
             ctx.restore();
@@ -4042,7 +4154,8 @@
         window.onload = function () {
             loadMetaProgress();
             renderMetaUpgrades();
-            setupWorld(1);
+            refreshStartContinueUI();
+            setupWorld(1, false);
             state.lastTime = performance.now();
             requestAnimationFrame(gameLoop);
         };
